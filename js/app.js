@@ -1,9 +1,10 @@
 // Pantallas de la app de hábitos.
 import { abrirHoja, avisar, cabecera, cadena, calendario, cerrarHoja, esc, icon, on, pestanas, plural, preguntar, sumarMes, uid, vibrar } from './ui.js';
-import { DIAS, hoy, larga, LETRAS, mesDe, SEMANA, diaSemana, sumar } from './fechas.js';
-import { balance, COLORES, crear, exito, hecho, mejorRacha, mover, porRutina, racha, toca, vacio, valido } from './datos.js';
+import { DIAS, hoy, larga, LETRAS, lunesDe, mesDe, SEMANA, diaSemana, sumar } from './fechas.js';
+import { balance, COLORES, crear, enSemana, exito, hecho, mejorRacha, mover, paso, porRutina, racha, toca, vacio, valido } from './datos.js';
 import { EMOJIS } from './emojis.js';
 import { activarGestos } from './gestos.js';
+import { escribir, leer } from './almacen.js';
 import { crearAjustes } from './ajustes.js';
 import { crearCuenta, mmss, pitar, prepararSonido } from './cuenta-atras.js';
 import { activarSinConexion } from './sin-conexion.js';
@@ -11,47 +12,62 @@ import { activarSinConexion } from './sin-conexion.js';
 const raiz = document.getElementById('app');
 const almacen = crear((m) => avisar(m, { dura: 9000 }));
 let vista = 'hoy', verArchivados = false, mes = mesDe(hoy()), diaPintado = hoy();
+let dsel = hoy(); // día que se ve en la pantalla Hoy
+let soloPendientes = leer('cadena-pendientes') === '1';
 
 const habitos = () => almacen.datos.habits;
 const activos = () => habitos().filter((h) => !h.archived);
 const buscar = (id) => habitos().find((h) => h.id === id);
 const guardar = () => { almacen.guardar(); pintar(); };
 const nota = (h, d) => (h.notes[d] ?? '').trim();
+const pendiente = (h, d) => toca(h, d) && h.completions[d] !== 'skip' && !hecho(h, h.completions[d]);
+const diaCorto = (d) => (d === hoy() ? 'Hoy' : d === sumar(hoy(), -1) ? 'Ayer' : DIAS[diaSemana(d)]);
 const medida = (h) => `${h.target.toLocaleString('es-ES')}${h.unit ? ` ${h.unit}` : ''}`;
 
 // ---------- Hoy ----------
 function dia(h, d) {
   const v = h.completions[d];
   const clase = hecho(h, v) ? 'on' : v === 'skip' ? 'skip' : typeof v === 'number' ? 'part' : toca(h, d) ? '' : 'off';
-  return { clase, extra: `${d === hoy() ? 'today' : ''} ${d > hoy() ? 'next' : ''}` };
+  return { clase, extra: `${d === dsel ? 'today' : ''} ${d > hoy() ? 'next' : ''}` };
 }
 function semana(h) {
   const dias = Array.from({ length: 7 }, (_, i) => sumar(hoy(), i - 6));
   return cadena(dias.map((d) => ({ ...dia(h, d), texto: LETRAS[diaSemana(d)], attrs: `data-do="detalle" data-id="${h.id}" data-dia="${d}" aria-label="${larga(d)}"` })), `--c:${h.color}`);
 }
 function boton(h) {
-  const v = h.completions[hoy()];
-  const ok = hecho(h, v);
+  const v = h.completions[dsel], ok = hecho(h, v);
   let dentro = '', clase = ok ? 'done' : '';
   if (ok) dentro = icon('check');
   else if (v === 'skip') { dentro = icon('pause'); clase = 'rest'; }
-  else if (h.type === 'timer') dentro = icon('play');
+  else if (h.type === 'timer' && dsel === hoy()) dentro = icon('play');
   else if (h.type === 'numeric') dentro = v ? `<b>${Math.round((v / h.target) * 100)}%</b>` : icon('plus');
-  return `<button class="tick ${clase} ${toca(h, hoy()) ? '' : 'free'}" data-do="marcar" data-id="${h.id}" aria-label="${ok ? 'Desmarcar' : 'Marcar'} ${esc(h.name)}">${dentro}</button>`;
+  const que = ok ? 'Desmarcar' : h.type === 'numeric' ? `Sumar ${paso(h).toLocaleString('es-ES')} a` : 'Marcar';
+  return `<button class="tick ${clase} ${toca(h, dsel) || h.weekly ? '' : 'free'}" data-do="marcar" data-id="${esc(h.id)}" aria-label="${que} ${esc(h.name)}">${dentro}</button>`;
 }
 function linea(h) {
-  const n = racha(h), v = h.completions[hoy()];
-  if (v === 'skip') return 'Hoy descansas';
+  const n = racha(h), v = h.completions[dsel];
+  if (v === 'skip') return 'Descanso';
   if (typeof v === 'number' && !hecho(h, v)) return `${v.toLocaleString('es-ES')} de ${medida(h)}`;
-  if (!toca(h, hoy()) && !hecho(h, v)) return 'Hoy no toca';
+  if (h.weekly) return `${enSemana(h, dsel)} de ${h.weekly} esta semana${n > 1 ? `, ${n} semanas seguidas` : ''}`.replace('esta semana', dsel < lunesDe(hoy()) ? 'esa semana' : 'esta semana');
+  if (!toca(h, dsel) && !hecho(h, v)) return 'No toca';
   if (n) return plural(n, 'día seguido', 'días seguidos');
   return h.type === 'numeric' ? medida(h) : h.type === 'timer' ? `${h.duration} min` : 'Empieza hoy';
 }
 const tarjeta = (h) => `<div class="habit" data-id="${esc(h.id)}" style="--c:${h.color}" ${h.archived ? 'data-fijo' : ''}>
-  <span class="under left">${icon('archive')}${h.archived ? 'Recuperar' : 'Archivar'}</span><span class="under right">Eliminar${icon('trash')}</span>
+  <span class="under left">${h.archived ? `${icon('archive')}Recuperar` : `${icon('pause')}${h.completions[dsel] === 'skip' ? 'Quitar descanso' : 'Descanso'}`}</span><span class="under right ${h.archived ? 'bad' : ''}">${h.archived ? `Eliminar${icon('trash')}` : `Editar${icon('edit')}`}</span>
   <article class="card"><div class="card-top">
-    <button class="open" data-do="detalle" data-id="${esc(h.id)}"><span class="emoji">${esc(h.emoji)}</span><span class="grow"><strong>${esc(h.name)}</strong><small>${linea(h)}${nota(h, hoy()) ? icon('note') : ''}</small></span></button>
+    <button class="open" data-do="detalle" data-id="${esc(h.id)}" data-dia="${dsel}"><span class="emoji">${esc(h.emoji)}</span><span class="grow"><strong>${esc(h.name)}</strong><small>${linea(h)}${nota(h, dsel) ? icon('note') : ''}</small></span></button>
     ${h.archived ? '' : boton(h)}</div>${h.archived ? '' : semana(h)}</article></div>`;
+
+// Los últimos siete días: se toca uno para ver o corregir ese día.
+function tira(lista) {
+  return `<div class="week">${Array.from({ length: 7 }, (_, i) => sumar(hoy(), i - 6)).map((d) => {
+    const b = balance(lista, d), p = b.total ? Math.round((b.hechos / b.total) * 100) : 0;
+    return `<button data-do="ver-dia" data-dia="${d}" aria-pressed="${d === dsel}" aria-label="${larga(d)}, ${b.hechos} de ${b.total}"><span>${LETRAS[diaSemana(d)]}</span><i class="${p === 100 ? 'full' : ''}" style="--p:${p * 3.6}deg"><b>${p === 100 ? icon('check') : Number(d.slice(8))}</b></i></button>`;
+  }).join('')}</div>`;
+}
+const IDEAS = [['💧', 'Beber agua', { type: 'numeric', target: 2000, unit: 'ml' }], ['📖', 'Leer', { type: 'numeric', target: 10, unit: 'páginas' }], ['🏋️', 'Ir al gimnasio', { weekly: 3 }], ['🧴', 'Skincare', {}], ['🧘', 'Meditar', { type: 'timer', duration: 10 }], ['🚶', 'Salir a caminar', { type: 'timer', duration: 30 }], ['🛌', 'Acostarme pronto', {}], ['📵', 'Un rato sin móvil', {}]];
+const ideas = () => `<div class="chips ideas">${IDEAS.map(([e, n], i) => `<button data-do="idea" data-i="${i}">${e} ${n}</button>`).join('')}</div>`;
 
 function vistaHoy() {
   if (verArchivados) {
@@ -59,18 +75,18 @@ function vistaHoy() {
     return `<header class="top"><h1>Archivados</h1><button class="round" data-do="archivados" aria-label="Volver">${icon('close')}</button></header>
       ${lista.length ? `<p class="hint">Conservan su historial. Desliza a la derecha para recuperar uno.</p><section class="section" data-rutina="">${lista.map(tarjeta).join('')}</section>` : '<div class="empty"><h2>No hay hábitos archivados</h2></div>'}`;
   }
-  const lista = activos(), b = balance(lista, hoy()), faltan = b.total - b.hechos;
+  const lista = activos(), b = balance(lista, dsel), faltan = lista.filter((h) => pendiente(h, dsel)).length;
   const archivados = habitos().length - lista.length;
   const pie = archivados ? `<button class="link" data-do="archivados" style="margin:18px 4px 0">Ver archivados (${archivados})</button>` : '';
   const mas = `<button class="round main" data-do="editar" aria-label="Nuevo hábito">${icon('plus')}</button>`;
-  if (!lista.length) return `<header class="top"><div><h1>Hoy</h1><p>${larga(hoy())}</p></div>${mas}</header><div class="empty"><h2>Empieza con un solo hábito</h2><p>Elige algo pequeño que puedas hacer hoy. Cada día que lo cumplas alargará su cadena.</p><button class="btn main" data-do="editar">Crear hábito</button></div>${pie}`;
-  const titulo = !b.total ? 'Hoy no toca nada' : !faltan ? 'Todo hecho por hoy' : faltan === 1 ? 'Te queda 1 hábito' : `Te quedan ${faltan} hábitos`;
-  const grupos = [...porRutina(lista)].map(([r, hs]) => {
-    const pend = hs.filter((h) => toca(h, hoy()) && h.completions[hoy()] !== 'skip' && !hecho(h, h.completions[hoy()]));
-    return `<section class="section" data-rutina="${esc(r)}"><div class="section-head"><h2>${esc(r)}</h2>${hs.length > 1 && pend.length ? `<button class="link" data-do="rutina" data-r="${esc(r)}">Marcar todo</button>` : ''}</div>${hs.map(tarjeta).join('')}</section>`;
-  });
-  return `<header class="top"><div><h1>${titulo}</h1><p>${larga(hoy())}</p></div>${mas}</header>
-    ${b.total ? `<div class="bar" role="img" aria-label="${b.hechos} de ${b.total} hechos">${Array.from({ length: b.total }, (_, i) => `<i class="${i < b.hechos ? 'on' : ''}"></i>`).join('')}</div>` : ''}${grupos.join('')}${pie}`;
+  if (!lista.length) return `<header class="top"><div><h1>Hoy</h1><p>${larga(hoy())}</p></div>${mas}</header><div class="empty"><h2>Empieza con un solo hábito</h2><p>Elige una idea y cámbiala a tu gusto, o crea el tuyo.</p>${ideas()}<button class="btn main" data-do="editar">Crear otro</button></div>${pie}`;
+  const esHoy = dsel === hoy();
+  const titulo = !esHoy ? diaCorto(dsel) : !b.total ? 'Hoy no toca nada' : !faltan ? 'Todo hecho por hoy' : faltan === 1 ? 'Te queda 1 hábito' : `Te quedan ${faltan} hábitos`;
+  const ver = soloPendientes ? lista.filter((h) => pendiente(h, dsel) || (h.weekly && enSemana(h, dsel) < h.weekly && !hecho(h, h.completions[dsel]) && h.completions[dsel] !== 'skip')) : lista;
+  const grupos = [...porRutina(ver)].map(([r, hs]) => `<section class="section" data-rutina="${esc(r)}"><div class="section-head"><h2>${esc(r)}</h2>${hs.filter((h) => pendiente(h, dsel)).length > 1 ? `<button class="link" data-do="rutina" data-r="${esc(r)}">Marcar todo</button>` : ''}</div>${hs.map(tarjeta).join('')}</section>`);
+  return `<header class="top"><div><h1>${titulo}</h1><p>${larga(dsel)}</p></div>${mas}</header>${tira(lista)}
+    <div class="under-week">${esHoy ? '' : '<button class="link" data-do="ver-dia">Volver a hoy</button>'}<button class="link" data-do="pendientes" aria-pressed="${soloPendientes}">${soloPendientes ? 'Ver todos' : 'Ver solo lo pendiente'}</button></div>
+    ${grupos.join('') || '<div class="empty"><h2>Nada pendiente</h2><p>Ya está todo. Puedes cerrar la app tranquilo.</p></div>'}${pie}`;
 }
 
 // ---------- Progreso ----------
@@ -119,20 +135,24 @@ function poner(h, d, valor) {
 }
 let marca = null; // { id, dia } de la hoja de cantidad o temporizador
 function registrar(h, d) {
-  if (hecho(h, h.completions[d]) && !(h.type === 'numeric' && h.completions[d] !== 'done')) {
+  if (hecho(h, h.completions[d])) {
     const v = h.completions[d];
     poner(h, d, null);
     avisar(`${h.name}: desmarcado`, { boton: 'Deshacer', hacer: () => { const x = buscar(h.id); if (x) poner(x, d, v); } });
-  } else if (h.type === 'numeric') abrirCantidad(h, d);
+  } else if (h.type === 'numeric') {
+    // Cada toque suma; el aviso permite escribir la cifra exacta.
+    const v = typeof h.completions[d] === 'number' ? h.completions[d] : 0, total = Math.round((v + paso(h)) * 100) / 100;
+    poner(h, d, total); vibrar(10);
+    avisar(`${total.toLocaleString('es-ES')} de ${medida(h)}`, { boton: 'Escribir cantidad', dura: 5000, hacer: () => { const x = buscar(h.id); if (x) abrirCantidad(x, d); } });
+  }
   else if (h.type === 'timer' && d === hoy()) abrirTemporizador(h);
   else { poner(h, d, 'done'); vibrar(10); }
 }
 function abrirCantidad(h, d) {
   marca = { id: h.id, dia: d };
-  const v = typeof h.completions[d] === 'number' ? h.completions[d] : 0;
-  const bruto = h.target / 8, pot = 10 ** Math.floor(Math.log10(bruto)), paso = h.target <= 12 ? 1 : ([1, 2, 2.5, 5, 10].find((x) => x * pot >= bruto) * pot);
+  const v = typeof h.completions[d] === 'number' ? h.completions[d] : 0, n = paso(h);
   abrirHoja(`${cabecera(h.name)}<p class="hint" style="margin-top:0">Objetivo: ${esc(medida(h))}</p>
-    <div class="stepper"><button class="round" data-do="paso" data-n="${-paso}" aria-label="Quitar ${paso}">${icon('minus')}</button><input id="cantidad" type="number" inputmode="decimal" step="any" min="0" value="${v || ''}" placeholder="0" aria-label="Cantidad"><button class="round main" data-do="paso" data-n="${paso}" aria-label="Añadir ${paso}">${icon('plus')}</button></div>
+    <div class="stepper"><button class="round" data-do="paso" data-n="${-n}" aria-label="Quitar ${n}">${icon('minus')}</button><input id="cantidad" type="number" inputmode="decimal" step="any" min="0" value="${v || ''}" placeholder="0" aria-label="Cantidad"><button class="round main" data-do="paso" data-n="${n}" aria-label="Añadir ${n}">${icon('plus')}</button></div>
     <div class="btns"><button class="btn" data-do="cantidad-toda">Completar</button><button class="btn main" data-do="cantidad-ok">Guardar</button></div>`, { pequena: true });
 }
 const cuenta = crearCuenta({
@@ -155,10 +175,10 @@ function terminarTiempo() { const { id, dia: d } = marca; cerrarHoja(); const h 
 let det = null; // { id, dia, mes, hoja }
 function htmlDetalle() {
   const h = buscar(det.id), d = det.dia, v = h.completions[d], estado = hecho(h, v) ? 'done' : v === 'skip' ? 'skip' : '';
-  const p = exito(h);
-  const cal = calendario(det.mes, (f) => ({ ...dia(h, f), clase: f > hoy() ? 'off' : dia(h, f).clase, extra: `${dia(h, f).extra} ${f === d ? 'sel' : ''} ${nota(h, f) ? 'noted' : ''}`, attrs: f > hoy() ? 'disabled' : `data-do="elegir-dia" data-dia="${f}" aria-label="${larga(f)}"` }), `--c:${h.color}`);
+  const p = exito(h), uds = (n) => `${n}<small> ${h.weekly ? 'sem.' : n === 1 ? 'día' : 'días'}</small>`;
+  const cal = calendario(det.mes, (f) => ({ ...dia(h, f), clase: f > hoy() ? 'off' : dia(h, f).clase, extra: `${f === hoy() ? 'today' : ''} ${f > hoy() ? 'next' : ''} ${f === d ? 'sel' : ''} ${nota(h, f) ? 'noted' : ''}`, attrs: f > hoy() ? 'disabled' : `data-do="elegir-dia" data-dia="${f}" aria-label="${larga(f)}"` }), `--c:${h.color}`);
   return `<div class="sheet-head"><h2>${esc(h.emoji)} ${esc(h.name)}</h2><span class="head-actions"><button class="round" data-do="editar" data-id="${esc(h.id)}" aria-label="Editar">${icon('edit')}</button><button class="round" data-do="cerrar" aria-label="Cerrar">${icon('close')}</button></span></div>
-    <dl class="stats"><div><dt>Racha</dt><dd>${racha(h)}</dd></div><div><dt>Mejor racha</dt><dd>${mejorRacha(h)}</dd></div><div><dt>Cumplido</dt><dd>${p === null ? '–' : `${p} %`}</dd></div></dl>
+    <dl class="stats"><div><dt>Racha</dt><dd>${uds(racha(h))}</dd></div><div><dt>Mejor racha</dt><dd>${uds(mejorRacha(h))}</dd></div><div><dt>Cumplido</dt><dd>${p === null ? '–' : `${p} %`}</dd></div></dl>
     <div class="panel">${cal}</div>
     <section class="section"><div class="section-head"><h2>${d === hoy() ? 'Hoy' : larga(d)}</h2>${h.type === 'numeric' ? `<button class="link" data-do="cantidad">${typeof v === 'number' ? `${v.toLocaleString('es-ES')} de ${esc(medida(h))}` : 'Poner cantidad'}</button>` : ''}</div>
       <div class="segments">${[['', 'Sin hacer'], ['skip', 'Descanso'], ['done', 'Hecho']].map(([e, n]) => `<button data-do="estado" data-e="${e}" aria-pressed="${estado === e}">${n}</button>`).join('')}</div>
@@ -168,6 +188,7 @@ function refrescarDetalle() { if (det && buscar(det.id)) det.hoja.pintar(htmlDet
 
 // ---------- Crear y editar ----------
 let ed = null; // borrador del hábito que se edita
+const nuevo = () => ({ busca: '', name: '', emoji: '💧', frequency: [...SEMANA], weekly: null, type: 'boolean', routine: activos().at(-1)?.routine ?? 'General', color: COLORES[habitos().length % COLORES.length] });
 const sinTildes = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 function rejilla() {
   const q = sinTildes(ed.busca);
@@ -182,10 +203,13 @@ function rejilla() {
 function htmlEditar() {
   const rutinas = [...new Set(habitos().map((h) => h.routine))];
   return `${cabecera(ed.id ? 'Editar hábito' : 'Nuevo hábito')}
+    ${ed.id || ed.name ? '' : ideas()}
     <label class="field" style="margin-top:4px"><span>Nombre</span><input class="input" id="f-nombre" maxlength="40" placeholder="Leer 10 páginas" value="${esc(ed.name)}"></label>
-    <div class="field"><span>Días</span><div class="days">${SEMANA.map((d) => `<button data-do="freq" data-d="${d}" aria-pressed="${ed.frequency.includes(d)}" aria-label="${DIAS[d]}">${LETRAS[d]}</button>`).join('')}</div></div>
+    <div class="field"><span>Cada cuánto</span><div class="segments">${[['', 'Días fijos'], ['1', 'Veces por semana']].map(([w, n]) => `<button data-do="cada" data-w="${w}" aria-pressed="${Boolean(ed.weekly) === Boolean(w)}">${n}</button>`).join('')}</div></div>
+    <div class="days" id="f-veces" style="margin-top:10px" ${ed.weekly ? '' : 'hidden'}>${[1, 2, 3, 4, 5, 6].map((n) => `<button data-do="veces" data-n="${n}" aria-pressed="${ed.weekly === n}" aria-label="${n} por semana">${n}</button>`).join('')}</div>
+    <div id="f-dias" ${ed.weekly ? 'hidden' : ''}><div class="days" style="margin-top:10px">${SEMANA.map((d) => `<button data-do="freq" data-d="${d}" aria-pressed="${ed.frequency.includes(d)}" aria-label="${DIAS[d]}">${LETRAS[d]}</button>`).join('')}</div></div>
     <div class="field"><span>Cómo se mide</span><div class="segments">${[['boolean', 'Hecho o no'], ['numeric', 'Cantidad'], ['timer', 'Tiempo']].map(([t, n]) => `<button data-do="tipo" data-t="${t}" aria-pressed="${ed.type === t}">${n}</button>`).join('')}</div></div>
-    <div class="row" id="f-num" ${ed.type === 'numeric' ? '' : 'hidden'}><label class="field"><span>Objetivo</span><input class="input" id="f-obj" type="number" inputmode="decimal" min="0" step="any" placeholder="2000" value="${ed.target ?? ''}"></label><label class="field"><span>Unidad</span><input class="input" id="f-uni" maxlength="10" placeholder="ml" value="${esc(ed.unit ?? '')}"></label></div>
+    <div class="row" id="f-num" ${ed.type === 'numeric' ? '' : 'hidden'}><label class="field"><span>Objetivo</span><input class="input" id="f-obj" type="number" inputmode="decimal" min="0" step="any" placeholder="2000" value="${ed.target ?? ''}"></label><label class="field"><span>Unidad</span><input class="input" id="f-uni" maxlength="10" placeholder="ml" value="${esc(ed.unit ?? '')}"></label><label class="field"><span>Cada toque</span><input class="input" id="f-paso" type="number" inputmode="decimal" min="0" step="any" placeholder="Auto" value="${ed.step ?? ''}"></label></div>
     <label class="field" id="f-tim" ${ed.type === 'timer' ? '' : 'hidden'}><span>Minutos</span><input class="input" id="f-min" type="number" inputmode="numeric" min="1" max="1440" placeholder="15" value="${ed.duration ?? ''}"></label>
     <label class="field"><span>Rutina</span><input class="input" id="f-rut" maxlength="30" placeholder="Mañana" value="${esc(ed.routine)}"></label>
     ${rutinas.length > 1 ? `<div class="chips" style="margin-top:8px">${rutinas.map((r) => `<button data-do="usar-rutina" data-r="${esc(r)}">${esc(r)}</button>`).join('')}</div>` : ''}
@@ -210,18 +234,22 @@ function eliminar(id) {
 }
 
 on({
-  ir: ({ a }) => { vista = a; verArchivados = false; mes = mesDe(hoy()); pintar(); scrollTo(0, 0); },
+  'ver-dia': ({ dia: d = hoy() }) => { dsel = d; pintar(); },
+  pendientes: () => { soloPendientes = !soloPendientes; escribir('cadena-pendientes', soloPendientes ? '1' : '0'); pintar(); },
+  idea: ({ i }) => { const [emoji, name, extra] = IDEAS[i]; const abierta = Boolean(document.querySelector('dialog[open]')); Object.assign(abierta ? ed : (ed = nuevo()), { emoji, name, type: 'boolean', weekly: null, ...extra }); if (abierta) ed.hoja.pintar(htmlEditar()); else ed.hoja = abrirHoja(htmlEditar()); },
+  cada: ({ w }, el) => { ed.weekly = w ? ed.weekly || 3 : null; unoDe(el); const v = document.getElementById('f-veces'); v.hidden = !w; document.getElementById('f-dias').hidden = Boolean(w); if (w) unoDe(v.querySelector(`[data-n="${ed.weekly}"]`)); },
+  veces: ({ n }, el) => { ed.weekly = Number(n); unoDe(el); },
+  ir: ({ a }) => { vista = a; dsel = hoy(); verArchivados = false; mes = mesDe(hoy()); pintar(); scrollTo(0, 0); },
   archivados: () => { verArchivados = !verArchivados; pintar(); scrollTo(0, 0); },
   marcar: ({ id }) => {
-    const h = buscar(id), v = h.completions[hoy()];
-    if (v === 'skip') { poner(h, hoy(), null); avisar('Descanso quitado'); } else registrar(h, hoy());
+    const h = buscar(id);
+    if (h.completions[dsel] === 'skip') { poner(h, dsel, null); avisar('Descanso quitado'); } else registrar(h, dsel);
   },
   rutina: ({ r }) => {
-    const pend = activos().filter((h) => h.routine === r && toca(h, hoy()) && h.completions[hoy()] !== 'skip' && !hecho(h, h.completions[hoy()]));
-    const antes = pend.map((h) => [h.id, h.completions[hoy()]]);
-    pend.forEach((h) => { h.completions[hoy()] = h.type === 'numeric' ? h.target : 'done'; });
-    guardar(); celebrar();
-    avisar(`${r}: ${plural(pend.length, 'hábito marcado', 'hábitos marcados')}`, { boton: 'Deshacer', hacer: () => { antes.forEach(([id, v]) => { const h = buscar(id); if (!h) return; if (v === undefined) delete h.completions[hoy()]; else h.completions[hoy()] = v; }); guardar(); } });
+    const d = dsel, pend = activos().filter((h) => h.routine === r && pendiente(h, d)), antes = pend.map((h) => [h.id, h.completions[d]]);
+    pend.forEach((h) => { h.completions[d] = h.type === 'numeric' ? h.target : 'done'; });
+    guardar(); if (d === hoy()) celebrar();
+    avisar(`${r}: ${plural(pend.length, 'hábito marcado', 'hábitos marcados')}`, { boton: 'Deshacer', hacer: () => { antes.forEach(([id, v]) => { const h = buscar(id); if (!h) return; if (v === undefined) delete h.completions[d]; else h.completions[d] = v; }); guardar(); } });
   },
   paso: ({ n }) => { const c = document.getElementById('cantidad'); c.value = Math.max(0, Math.round(((parseFloat(c.value) || 0) + Number(n)) * 100) / 100); },
   cantidad: () => abrirCantidad(buscar(det.id), det.dia),
@@ -242,7 +270,7 @@ on({
 
   editar: ({ id }) => {
     const h = id && buscar(id);
-    ed = h ? structuredClone(h) : { name: '', emoji: '💧', frequency: [...SEMANA], type: 'boolean', routine: activos().at(-1)?.routine ?? 'General', color: COLORES[habitos().length % COLORES.length] };
+    ed = h ? structuredClone(h) : nuevo();
     ed.busca = ''; ed.hoja = abrirHoja(htmlEditar());
   },
   freq: ({ d }, el) => { const n = Number(d), si = ed.frequency.includes(n); if (si && ed.frequency.length === 1) { avisar('Deja al menos un día'); return; } ed.frequency = si ? ed.frequency.filter((x) => x !== n) : [...ed.frequency, n]; el.setAttribute('aria-pressed', !si); },
@@ -252,9 +280,9 @@ on({
   'usar-rutina': ({ r }) => { document.getElementById('f-rut').value = r; },
   'guardar-habito': () => {
     const val = (i) => document.getElementById(i).value.trim();
-    const cambios = { name: val('f-nombre'), emoji: ed.emoji, frequency: ed.frequency, type: ed.type, color: ed.color, routine: val('f-rut') || 'General', target: null, unit: null, duration: null };
+    const cambios = { name: val('f-nombre'), emoji: ed.emoji, frequency: ed.frequency, type: ed.type, color: ed.color, routine: val('f-rut') || 'General', weekly: ed.weekly || null, target: null, unit: null, step: null, duration: null };
     if (!cambios.name) return falta('f-nombre', 'Ponle un nombre al hábito');
-    if (ed.type === 'numeric') { cambios.target = parseFloat(val('f-obj')); cambios.unit = val('f-uni'); if (!(cambios.target > 0)) return falta('f-obj', 'Escribe un objetivo mayor que 0'); }
+    if (ed.type === 'numeric') { cambios.target = parseFloat(val('f-obj')); cambios.unit = val('f-uni'); cambios.step = parseFloat(val('f-paso')) || null; if (!(cambios.target > 0)) return falta('f-obj', 'Escribe un objetivo mayor que 0'); }
     if (ed.type === 'timer') { cambios.duration = parseInt(val('f-min'), 10); if (!(cambios.duration > 0)) return falta('f-min', 'Escribe los minutos'); }
     const h = ed.id && buscar(ed.id);
     if (h) Object.assign(h, cambios); else habitos().push({ id: uid(), ...cambios, archived: false, createdAt: hoy(), completions: {}, notes: {} });
@@ -268,9 +296,17 @@ on({
   },
 });
 
-activarGestos(raiz, { alArchivar: archivar, alEliminar: eliminar, alMover: (id, r, pos) => { mover(almacen.datos, id, r, pos); vibrar(6); guardar(); } });
+function descansar(id) {
+  const h = buscar(id); if (!h) return;
+  if (h.archived) { archivar(id); return; }
+  const d = dsel, antes = h.completions[d];
+  poner(h, d, antes === 'skip' ? null : 'skip');
+  avisar(antes === 'skip' ? 'Descanso quitado' : `${h.name}: descanso, no rompe la racha`, { boton: 'Deshacer', hacer: () => { const x = buscar(id); if (x) poner(x, d, antes ?? null); } });
+}
+function izquierda(id) { const h = buscar(id); if (h?.archived) eliminar(id); else { pintar(); if (h) { ed = { ...structuredClone(h), busca: '' }; ed.hoja = abrirHoja(htmlEditar()); } } }
+activarGestos(raiz, { alDerecha: descansar, alIzquierda: izquierda, alMover: (id, r, pos) => { mover(almacen.datos, id, r, pos); vibrar(6); guardar(); } });
 almacen.alCambiar(({ deLaNube }) => { if (deLaNube) { while (document.querySelector('dialog[open]')) cerrarHoja(); pintar(); } });
-document.addEventListener('visibilitychange', () => { if (!document.hidden && diaPintado !== hoy()) pintar(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && diaPintado !== hoy()) { dsel = hoy(); pintar(); } });
 
 almacen.cargar(); pintar();
 ajustes.nube.sincronizar();

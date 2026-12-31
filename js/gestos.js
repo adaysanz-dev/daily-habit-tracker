@@ -1,8 +1,8 @@
-// Gestos de las tarjetas: deslizar (archivar / eliminar) y mantener pulsado para ordenar.
+// Gestos de las tarjetas: deslizar a cada lado y mantener pulsado para ordenar.
 import { vibrar } from './ui.js';
 const PULSACION = 420, UMBRAL = 90;
 
-export function activarGestos(raiz, { alArchivar, alEliminar, alMover }) {
+export function activarGestos(raiz, { alDerecha, alIzquierda, alMover }) {
   let g = null, tragarClic = false;
   const limpiar = () => { if (g) { clearTimeout(g.reloj); g = null; } };
 
@@ -21,7 +21,7 @@ export function activarGestos(raiz, { alArchivar, alEliminar, alMover }) {
     if (g.modo === 'deslizar') {
       e.preventDefault(); g.dx = dx;
       g.tarjeta.style.transition = 'none'; g.tarjeta.style.transform = `translateX(${dx}px)`;
-      g.caja.dataset.lado = dx > 0 ? 'archivar' : 'eliminar';
+      g.caja.dataset.lado = dx > 0 ? 'derecha' : 'izquierda';
       g.caja.toggleAttribute('data-listo', Math.abs(dx) > UMBRAL);
     } else if (g.modo === 'ordenar') { e.preventDefault(); arrastrar(t.clientY); }
   }, { passive: false });
@@ -56,7 +56,7 @@ export function activarGestos(raiz, { alArchivar, alEliminar, alMover }) {
       tarjeta.style.transition = '';
       if (cancelado || Math.abs(dx) <= UMBRAL) { tarjeta.style.transform = ''; return; }
       tarjeta.style.transform = `translateX(${dx > 0 ? 110 : -110}%)`; vibrar(10);
-      setTimeout(() => (dx > 0 ? alArchivar : alEliminar)(id), 180);
+      setTimeout(() => (dx > 0 ? alDerecha : alIzquierda)(id), 180);
     } else if (modo === 'ordenar') {
       caja.classList.remove('lifted'); caja.style.transform = ''; resto.forEach((c) => { c.el.style.transform = ''; });
       if (!cancelado && destino !== undefined) alMover(id, destino, pos);

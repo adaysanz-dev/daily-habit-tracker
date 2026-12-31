@@ -1,6 +1,6 @@
 // Datos de los hábitos y cálculos (rachas, porcentajes). Aquí no hay nada de pantalla.
 import { crearAlmacen } from './almacen.js';
-import { diaSemana, hoy, sumar } from './fechas.js';
+import { diaSemana, hoy, lunesDe, sumar } from './fechas.js';
 
 export const COLORES = ['#0b8465', '#2a68cf', '#7950cf', '#b93a7e', '#c4452c', '#96610a', '#0b7690'];
 const TODOS = [0, 1, 2, 3, 4, 5, 6];
@@ -14,6 +14,7 @@ export function normalizar(d) {
   d.habits.forEach((h) => {
     h.completions ??= {}; h.notes ??= {};
     if (!Array.isArray(h.frequency) || !h.frequency.length) h.frequency = [...TODOS];
+    h.weekly = Number(h.weekly) > 0 ? Math.min(7, Number(h.weekly)) : null; // veces por semana, o null si va por días
     h.type ??= 'boolean'; h.archived ??= false; h.emoji ??= '✅';
     h.createdAt ??= Object.keys(h.completions).sort()[0] ?? hoy();
     h.routine = (h.routine || RUTINAS_ANTIGUAS[h.timeOfDay] || 'General').trim();
@@ -24,10 +25,43 @@ export function normalizar(d) {
 }
 
 export const hecho = (h, v) => v === 'done' || (h.type === 'numeric' && typeof v === 'number' && v >= h.target);
-export const toca = (h, dia) => h.frequency.includes(diaSemana(dia));
+// Veces hecho en la semana de ese día.
+export function enSemana(h, dia) {
+  const lunes = lunesDe(dia);
+  let n = 0;
+  for (let i = 0; i < 7; i++) if (hecho(h, h.completions[sumar(lunes, i)])) n++;
+  return n;
+}
+// Un hábito de «3 veces por semana» solo obliga cuando ya no sobran días para llegar.
+export function toca(h, dia) {
+  if (!h.weekly) return h.frequency.includes(diaSemana(dia));
+  if (dia < hoy()) return false;
+  const quedanDias = 7 - ((diaSemana(dia) + 6) % 7);
+  const faltan = h.weekly - enSemana(h, dia) + (hecho(h, h.completions[dia]) ? 1 : 0);
+  return faltan > 0 && faltan >= quedanDias;
+}
+// Lo que suma cada toque en los hábitos de cantidad.
+export function paso(h) {
+  if (h.step > 0) return h.step;
+  if (h.target <= 12) return 1;
+  const pot = 10 ** Math.floor(Math.log10(h.target / 8));
+  return [1, 2, 2.5, 5, 10].find((x) => x * pot >= h.target / 8) * pot;
+}
 const inicio = (h) => { const p = Object.keys(h.completions).sort()[0]; return p && p < h.createdAt ? p : h.createdAt; };
 
+// Semanas desde el inicio: { lunes, n (veces hecho), actual }
+function semanas(h, desde = inicio(h)) {
+  const l = [], ahora = lunesDe(hoy());
+  for (let s = lunesDe(desde > inicio(h) ? desde : inicio(h)); s <= ahora; s = sumar(s, 7)) l.push({ n: enSemana(h, s), actual: s === ahora, primera: s < inicio(h) });
+  return l;
+}
+// La racha se mide en días o, si el hábito va por veces a la semana, en semanas cumplidas.
 export function racha(h) {
+  if (h.weekly) {
+    let r = 0;
+    for (const s of semanas(h).reverse()) { if (s.n >= h.weekly) r++; else if (!s.actual) break; }
+    return r;
+  }
   const fin = hoy(), desde = inicio(h);
   let n = 0;
   for (let d = fin; d >= desde; d = sumar(d, -1)) {
@@ -38,6 +72,7 @@ export function racha(h) {
   return n;
 }
 export function mejorRacha(h) {
+  if (h.weekly) { let m = 0, r = 0; for (const s of semanas(h)) { if (s.n >= h.weekly) m = Math.max(m, ++r); else if (!s.actual) r = 0; } return m; }
   const fin = hoy();
   let mejor = 0, n = 0;
   for (let d = inicio(h); d <= fin; d = sumar(d, 1)) {
@@ -49,6 +84,10 @@ export function mejorRacha(h) {
 }
 // Porcentaje cumplido. El día de hoy no resta mientras no se haya acabado.
 export function exito(h, desde = inicio(h), hasta = hoy()) {
+  if (h.weekly) {
+    const l = semanas(h, desde).filter((s) => s.n >= h.weekly || (!s.actual && !s.primera));
+    return l.length ? Math.round((l.reduce((t, s) => t + Math.min(1, s.n / h.weekly), 0) / l.length) * 100) : null;
+  }
   let total = 0, si = 0;
   const ini = desde > inicio(h) ? desde : inicio(h);
   for (let d = ini; d <= hasta; d = sumar(d, 1)) {
