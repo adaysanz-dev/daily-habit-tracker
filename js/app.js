@@ -1,0 +1,277 @@
+// Pantallas de la app de hábitos.
+import { abrirHoja, avisar, cabecera, cadena, calendario, cerrarHoja, esc, icon, on, pestanas, plural, preguntar, sumarMes, uid, vibrar } from './ui.js';
+import { DIAS, hoy, larga, LETRAS, mesDe, SEMANA, diaSemana, sumar } from './fechas.js';
+import { balance, COLORES, crear, exito, hecho, mejorRacha, mover, porRutina, racha, toca, vacio, valido } from './datos.js';
+import { EMOJIS } from './emojis.js';
+import { activarGestos } from './gestos.js';
+import { crearAjustes } from './ajustes.js';
+import { crearCuenta, mmss, pitar, prepararSonido } from './cuenta-atras.js';
+import { activarSinConexion } from './sin-conexion.js';
+
+const raiz = document.getElementById('app');
+const almacen = crear((m) => avisar(m, { dura: 9000 }));
+let vista = 'hoy', verArchivados = false, mes = mesDe(hoy()), diaPintado = hoy();
+
+const habitos = () => almacen.datos.habits;
+const activos = () => habitos().filter((h) => !h.archived);
+const buscar = (id) => habitos().find((h) => h.id === id);
+const guardar = () => { almacen.guardar(); pintar(); };
+const nota = (h, d) => (h.notes[d] ?? '').trim();
+const medida = (h) => `${h.target.toLocaleString('es-ES')}${h.unit ? ` ${h.unit}` : ''}`;
+
+// ---------- Hoy ----------
+function dia(h, d) {
+  const v = h.completions[d];
+  const clase = hecho(h, v) ? 'on' : v === 'skip' ? 'skip' : typeof v === 'number' ? 'part' : toca(h, d) ? '' : 'off';
+  return { clase, extra: `${d === hoy() ? 'today' : ''} ${d > hoy() ? 'next' : ''}` };
+}
+function semana(h) {
+  const dias = Array.from({ length: 7 }, (_, i) => sumar(hoy(), i - 6));
+  return cadena(dias.map((d) => ({ ...dia(h, d), texto: LETRAS[diaSemana(d)], attrs: `data-do="detalle" data-id="${h.id}" data-dia="${d}" aria-label="${larga(d)}"` })), `--c:${h.color}`);
+}
+function boton(h) {
+  const v = h.completions[hoy()];
+  const ok = hecho(h, v);
+  let dentro = '', clase = ok ? 'done' : '';
+  if (ok) dentro = icon('check');
+  else if (v === 'skip') { dentro = icon('pause'); clase = 'rest'; }
+  else if (h.type === 'timer') dentro = icon('play');
+  else if (h.type === 'numeric') dentro = v ? `<b>${Math.round((v / h.target) * 100)}%</b>` : icon('plus');
+  return `<button class="tick ${clase} ${toca(h, hoy()) ? '' : 'free'}" data-do="marcar" data-id="${h.id}" aria-label="${ok ? 'Desmarcar' : 'Marcar'} ${esc(h.name)}">${dentro}</button>`;
+}
+function linea(h) {
+  const n = racha(h), v = h.completions[hoy()];
+  if (v === 'skip') return 'Hoy descansas';
+  if (typeof v === 'number' && !hecho(h, v)) return `${v.toLocaleString('es-ES')} de ${medida(h)}`;
+  if (!toca(h, hoy()) && !hecho(h, v)) return 'Hoy no toca';
+  if (n) return plural(n, 'día seguido', 'días seguidos');
+  return h.type === 'numeric' ? medida(h) : h.type === 'timer' ? `${h.duration} min` : 'Empieza hoy';
+}
+const tarjeta = (h) => `<div class="habit" data-id="${esc(h.id)}" style="--c:${h.color}" ${h.archived ? 'data-fijo' : ''}>
+  <span class="under left">${icon('archive')}${h.archived ? 'Recuperar' : 'Archivar'}</span><span class="under right">Eliminar${icon('trash')}</span>
+  <article class="card"><div class="card-top">
+    <button class="open" data-do="detalle" data-id="${esc(h.id)}"><span class="emoji">${esc(h.emoji)}</span><span class="grow"><strong>${esc(h.name)}</strong><small>${linea(h)}${nota(h, hoy()) ? icon('note') : ''}</small></span></button>
+    ${h.archived ? '' : boton(h)}</div>${h.archived ? '' : semana(h)}</article></div>`;
+
+function vistaHoy() {
+  if (verArchivados) {
+    const lista = habitos().filter((h) => h.archived);
+    return `<header class="top"><h1>Archivados</h1><button class="round" data-do="archivados" aria-label="Volver">${icon('close')}</button></header>
+      ${lista.length ? `<p class="hint">Conservan su historial. Desliza a la derecha para recuperar uno.</p><section class="section" data-rutina="">${lista.map(tarjeta).join('')}</section>` : '<div class="empty"><h2>No hay hábitos archivados</h2></div>'}`;
+  }
+  const lista = activos(), b = balance(lista, hoy()), faltan = b.total - b.hechos;
+  const archivados = habitos().length - lista.length;
+  const pie = archivados ? `<button class="link" data-do="archivados" style="margin:18px 4px 0">Ver archivados (${archivados})</button>` : '';
+  const mas = `<button class="round main" data-do="editar" aria-label="Nuevo hábito">${icon('plus')}</button>`;
+  if (!lista.length) return `<header class="top"><div><h1>Hoy</h1><p>${larga(hoy())}</p></div>${mas}</header><div class="empty"><h2>Empieza con un solo hábito</h2><p>Elige algo pequeño que puedas hacer hoy. Cada día que lo cumplas alargará su cadena.</p><button class="btn main" data-do="editar">Crear hábito</button></div>${pie}`;
+  const titulo = !b.total ? 'Hoy no toca nada' : !faltan ? 'Todo hecho por hoy' : faltan === 1 ? 'Te queda 1 hábito' : `Te quedan ${faltan} hábitos`;
+  const grupos = [...porRutina(lista)].map(([r, hs]) => {
+    const pend = hs.filter((h) => toca(h, hoy()) && h.completions[hoy()] !== 'skip' && !hecho(h, h.completions[hoy()]));
+    return `<section class="section" data-rutina="${esc(r)}"><div class="section-head"><h2>${esc(r)}</h2>${hs.length > 1 && pend.length ? `<button class="link" data-do="rutina" data-r="${esc(r)}">Marcar todo</button>` : ''}</div>${hs.map(tarjeta).join('')}</section>`;
+  });
+  return `<header class="top"><div><h1>${titulo}</h1><p>${larga(hoy())}</p></div>${mas}</header>
+    ${b.total ? `<div class="bar" role="img" aria-label="${b.hechos} de ${b.total} hechos">${Array.from({ length: b.total }, (_, i) => `<i class="${i < b.hechos ? 'on' : ''}"></i>`).join('')}</div>` : ''}${grupos.join('')}${pie}`;
+}
+
+// ---------- Progreso ----------
+function vistaProgreso() {
+  const lista = activos();
+  if (!lista.length) return '<header class="top"><h1>Progreso</h1></header><div class="empty"><h2>Todavía no hay nada que contar</h2><p>Crea un hábito y aquí verás cómo te va cada mes.</p></div>';
+  const cal = calendario(mes, (d) => {
+    const b = balance(lista, d);
+    if (d > hoy() || !b.total) return { clase: 'off', extra: d > hoy() ? 'next' : '' };
+    const p = b.hechos / b.total;
+    return { clase: p === 1 ? 'on' : p ? 'part' : '', extra: `${d === hoy() ? 'today' : ''} fill`, attrs: `data-do="dia" data-dia="${d}" style="--p:${Math.round(p * 100)}%" aria-label="${larga(d)}: ${b.hechos} de ${b.total}"` };
+  });
+  const desde = sumar(hoy(), -29);
+  return `<header class="top"><h1>Progreso</h1></header><div class="panel">${cal}</div><p class="hint">Un día lleno significa que cumpliste todos los hábitos que tocaban.</p>
+    <section class="section"><div class="section-head"><h2>Últimos 30 días</h2></div><div class="list">${lista.map((h) => ({ h, p: exito(h, desde) })).sort((a, b) => (b.p ?? -1) - (a.p ?? -1)).map(({ h, p }) => `<button class="item" data-do="detalle" data-id="${esc(h.id)}"><span class="emoji" style="--c:${h.color}">${esc(h.emoji)}</span><span class="grow">${esc(h.name)}<span class="meter" style="--c:${h.color}"><i style="width:${p ?? 0}%"></i></span></span><b class="num">${p === null ? 'Nuevo' : `${p} %`}</b></button>`).join('')}</div></section>`;
+}
+
+// ---------- Pintar ----------
+const ajustes = crearAjustes({
+  app: 'habitos', almacen, vacio, valido, pintar: () => pintar(),
+  estaVacio: () => !habitos().length,
+  resumen: (d) => plural(d.habits.length, 'hábito', 'hábitos'),
+});
+function pintar() {
+  diaPintado = hoy();
+  raiz.innerHTML = `<main class="screen">${{ hoy: vistaHoy, progreso: vistaProgreso, ajustes: ajustes.html }[vista]()}</main>${pestanas([['hoy', 'today', 'Hoy'], ['progreso', 'chart', 'Progreso'], ['ajustes', 'settings', 'Ajustes']], vista)}`;
+}
+
+function celebrar() {
+  const b = balance(activos(), hoy());
+  if (!b.total || b.hechos < b.total || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  for (let i = 0; i < 44; i++) {
+    const p = document.createElement('i'); p.className = 'confetti'; p.style.background = COLORES[i % COLORES.length];
+    document.body.append(p);
+    const x = (Math.random() - 0.5) * innerWidth, y = -Math.random() * innerHeight * 0.45;
+    p.animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${x * 0.8}px, ${y}px) rotate(${x}deg)`, opacity: 1, offset: 0.4, easing: 'ease-in' }, { transform: `translate(${x}px, ${innerHeight * 0.4}px) rotate(${x * 4}deg)`, opacity: 0 }], { duration: 1500 + Math.random() * 700, easing: 'ease-out' }).onfinish = () => p.remove();
+  }
+}
+
+// ---------- Marcar ----------
+function poner(h, d, valor) {
+  const antes = balance(activos(), hoy()).hechos;
+  if (valor === null) delete h.completions[d]; else h.completions[d] = valor;
+  guardar(); refrescarDetalle();
+  if (d === hoy() && balance(activos(), hoy()).hechos > antes) celebrar();
+}
+let marca = null; // { id, dia } de la hoja de cantidad o temporizador
+function registrar(h, d) {
+  if (hecho(h, h.completions[d]) && !(h.type === 'numeric' && h.completions[d] !== 'done')) {
+    const v = h.completions[d];
+    poner(h, d, null);
+    avisar(`${h.name}: desmarcado`, { boton: 'Deshacer', hacer: () => { const x = buscar(h.id); if (x) poner(x, d, v); } });
+  } else if (h.type === 'numeric') abrirCantidad(h, d);
+  else if (h.type === 'timer' && d === hoy()) abrirTemporizador(h);
+  else { poner(h, d, 'done'); vibrar(10); }
+}
+function abrirCantidad(h, d) {
+  marca = { id: h.id, dia: d };
+  const v = typeof h.completions[d] === 'number' ? h.completions[d] : 0;
+  const bruto = h.target / 8, pot = 10 ** Math.floor(Math.log10(bruto)), paso = h.target <= 12 ? 1 : ([1, 2, 2.5, 5, 10].find((x) => x * pot >= bruto) * pot);
+  abrirHoja(`${cabecera(h.name)}<p class="hint" style="margin-top:0">Objetivo: ${esc(medida(h))}</p>
+    <div class="stepper"><button class="round" data-do="paso" data-n="${-paso}" aria-label="Quitar ${paso}">${icon('minus')}</button><input id="cantidad" type="number" inputmode="decimal" step="any" min="0" value="${v || ''}" placeholder="0" aria-label="Cantidad"><button class="round main" data-do="paso" data-n="${paso}" aria-label="Añadir ${paso}">${icon('plus')}</button></div>
+    <div class="btns"><button class="btn" data-do="cantidad-toda">Completar</button><button class="btn main" data-do="cantidad-ok">Guardar</button></div>`, { pequena: true });
+}
+const cuenta = crearCuenta({
+  alPasar() { const t = document.getElementById('tiempo'); if (!t) return; t.textContent = mmss(cuenta.segundos); document.getElementById('tiempo-boton').innerHTML = cuenta.enMarcha ? `${icon('pause')}Pausar` : `${icon('play')}${cuenta.segundos < cuenta.total ? 'Seguir' : 'Empezar'}`; document.getElementById('tiempo-barra').style.width = `${100 - (cuenta.segundos / cuenta.total) * 100}%`; },
+  alAcabar() { pitar(); vibrar([100, 80, 100]); terminarTiempo(); },
+});
+let bloqueo = null;
+const despierto = async (si) => { try { if (si) bloqueo = await navigator.wakeLock?.request('screen'); else { await bloqueo?.release(); bloqueo = null; } } catch { /* no disponible */ } };
+document.addEventListener('visibilitychange', () => { if (!document.hidden && cuenta.enMarcha) despierto(true); });
+function abrirTemporizador(h) {
+  marca = { id: h.id, dia: hoy() };
+  abrirHoja(`${cabecera(h.name)}<div class="timer" id="tiempo" role="timer"></div><div class="meter big" style="--c:${h.color}"><i id="tiempo-barra"></i></div>
+    <div class="btns"><button class="btn main with-icon" id="tiempo-boton" data-do="tiempo"></button></div><button class="btn" style="margin-top:10px" data-do="tiempo-fin">Ya lo he hecho</button>`,
+  { pequena: true, alCerrar: () => { cuenta.pausar(); despierto(false); } });
+  cuenta.fijar(h.duration * 60);
+}
+function terminarTiempo() { const { id, dia: d } = marca; cerrarHoja(); const h = buscar(id); if (h) poner(h, d, 'done'); }
+
+// ---------- Detalle ----------
+let det = null; // { id, dia, mes, hoja }
+function htmlDetalle() {
+  const h = buscar(det.id), d = det.dia, v = h.completions[d], estado = hecho(h, v) ? 'done' : v === 'skip' ? 'skip' : '';
+  const p = exito(h);
+  const cal = calendario(det.mes, (f) => ({ ...dia(h, f), clase: f > hoy() ? 'off' : dia(h, f).clase, extra: `${dia(h, f).extra} ${f === d ? 'sel' : ''} ${nota(h, f) ? 'noted' : ''}`, attrs: f > hoy() ? 'disabled' : `data-do="elegir-dia" data-dia="${f}" aria-label="${larga(f)}"` }), `--c:${h.color}`);
+  return `<div class="sheet-head"><h2>${esc(h.emoji)} ${esc(h.name)}</h2><span class="head-actions"><button class="round" data-do="editar" data-id="${esc(h.id)}" aria-label="Editar">${icon('edit')}</button><button class="round" data-do="cerrar" aria-label="Cerrar">${icon('close')}</button></span></div>
+    <dl class="stats"><div><dt>Racha</dt><dd>${racha(h)}</dd></div><div><dt>Mejor racha</dt><dd>${mejorRacha(h)}</dd></div><div><dt>Cumplido</dt><dd>${p === null ? '–' : `${p} %`}</dd></div></dl>
+    <div class="panel">${cal}</div>
+    <section class="section"><div class="section-head"><h2>${d === hoy() ? 'Hoy' : larga(d)}</h2>${h.type === 'numeric' ? `<button class="link" data-do="cantidad">${typeof v === 'number' ? `${v.toLocaleString('es-ES')} de ${esc(medida(h))}` : 'Poner cantidad'}</button>` : ''}</div>
+      <div class="segments">${[['', 'Sin hacer'], ['skip', 'Descanso'], ['done', 'Hecho']].map(([e, n]) => `<button data-do="estado" data-e="${e}" aria-pressed="${estado === e}">${n}</button>`).join('')}</div>
+      <label class="field"><span>Nota</span><textarea class="input" data-change="nota" placeholder="Cómo fue, qué lo hizo fácil o difícil">${esc(h.notes[d] ?? '')}</textarea></label></section>`;
+}
+function refrescarDetalle() { if (det && buscar(det.id)) det.hoja.pintar(htmlDetalle()); }
+
+// ---------- Crear y editar ----------
+let ed = null; // borrador del hábito que se edita
+const sinTildes = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+function rejilla() {
+  const q = sinTildes(ed.busca);
+  const pool = EMOJIS.flatMap(([, l]) => l);
+  let lista = q ? pool.filter(([e, t]) => e === ed.busca.trim() || t.split(' ').some((p) => p.startsWith(q))) : pool;
+  // También vale cualquier emoji escrito con el teclado.
+  const propio = ed.busca.match(/\p{Extended_Pictographic}[\u{fe0f}\u{200d}\u{1f3fb}-\u{1f3ff}\p{Extended_Pictographic}]*/u)?.[0];
+  if (propio && !lista.some(([e]) => e === propio)) lista = [[propio, ''], ...lista];
+  if (!q && !pool.some(([e]) => e === ed.emoji)) lista = [[ed.emoji, ''], ...lista];
+  return lista.map(([e]) => `<button data-do="emoji" data-e="${esc(e)}" aria-pressed="${e === ed.emoji}">${e}</button>`).join('') || '<p class="hint">Nada con ese nombre. Puedes escribir un emoji con el teclado.</p>';
+}
+function htmlEditar() {
+  const rutinas = [...new Set(habitos().map((h) => h.routine))];
+  return `${cabecera(ed.id ? 'Editar hábito' : 'Nuevo hábito')}
+    <label class="field" style="margin-top:4px"><span>Nombre</span><input class="input" id="f-nombre" maxlength="40" placeholder="Leer 10 páginas" value="${esc(ed.name)}"></label>
+    <div class="field"><span>Días</span><div class="days">${SEMANA.map((d) => `<button data-do="freq" data-d="${d}" aria-pressed="${ed.frequency.includes(d)}" aria-label="${DIAS[d]}">${LETRAS[d]}</button>`).join('')}</div></div>
+    <div class="field"><span>Cómo se mide</span><div class="segments">${[['boolean', 'Hecho o no'], ['numeric', 'Cantidad'], ['timer', 'Tiempo']].map(([t, n]) => `<button data-do="tipo" data-t="${t}" aria-pressed="${ed.type === t}">${n}</button>`).join('')}</div></div>
+    <div class="row" id="f-num" ${ed.type === 'numeric' ? '' : 'hidden'}><label class="field"><span>Objetivo</span><input class="input" id="f-obj" type="number" inputmode="decimal" min="0" step="any" placeholder="2000" value="${ed.target ?? ''}"></label><label class="field"><span>Unidad</span><input class="input" id="f-uni" maxlength="10" placeholder="ml" value="${esc(ed.unit ?? '')}"></label></div>
+    <label class="field" id="f-tim" ${ed.type === 'timer' ? '' : 'hidden'}><span>Minutos</span><input class="input" id="f-min" type="number" inputmode="numeric" min="1" max="1440" placeholder="15" value="${ed.duration ?? ''}"></label>
+    <label class="field"><span>Rutina</span><input class="input" id="f-rut" maxlength="30" placeholder="Mañana" value="${esc(ed.routine)}"></label>
+    ${rutinas.length > 1 ? `<div class="chips" style="margin-top:8px">${rutinas.map((r) => `<button data-do="usar-rutina" data-r="${esc(r)}">${esc(r)}</button>`).join('')}</div>` : ''}
+    <div class="field"><span>Color</span><div class="colors">${COLORES.map((c, i) => `<button data-do="color" data-c="${c}" style="--c:${c}" aria-pressed="${ed.color === c}" aria-label="Color ${i + 1}"></button>`).join('')}</div></div>
+    <label class="field"><span>Icono</span><input class="input" id="f-busca" type="search" placeholder="Buscar: agua, correr, leer" autocomplete="off"></label><div class="emojis" id="emojis">${rejilla()}</div>
+    <div class="btns"><button class="btn main" data-do="guardar-habito">${ed.id ? 'Guardar cambios' : 'Crear hábito'}</button></div>
+    ${ed.id ? `<div class="btns" style="margin-top:10px"><button class="btn" data-do="archivar">${ed.archived ? 'Recuperar' : 'Archivar'}</button><button class="btn danger" data-do="eliminar">Eliminar</button></div>` : ''}`;
+}
+document.addEventListener('input', (e) => { if (e.target.id === 'f-busca') { ed.busca = e.target.value; document.getElementById('emojis').innerHTML = rejilla(); } });
+const unoDe = (el) => el.parentElement.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b === el));
+function falta(id, texto) { const c = document.getElementById(id); c.classList.add('bad'); c.focus(); c.addEventListener('input', () => c.classList.remove('bad'), { once: true }); avisar(texto); }
+
+function archivar(id) {
+  const h = buscar(id); if (!h) return;
+  h.archived = !h.archived; guardar();
+  avisar(h.archived ? `${h.name}: archivado` : `${h.name}: recuperado`, { boton: 'Deshacer', hacer: () => { const x = buscar(id); if (x) { x.archived = !x.archived; guardar(); } } });
+}
+function eliminar(id) {
+  const i = habitos().findIndex((h) => h.id === id); if (i < 0) return;
+  const [h] = habitos().splice(i, 1); guardar();
+  avisar(`${h.name}: eliminado`, { boton: 'Deshacer', hacer: () => { habitos().splice(Math.min(i, habitos().length), 0, h); guardar(); } });
+}
+
+on({
+  ir: ({ a }) => { vista = a; verArchivados = false; mes = mesDe(hoy()); pintar(); scrollTo(0, 0); },
+  archivados: () => { verArchivados = !verArchivados; pintar(); scrollTo(0, 0); },
+  marcar: ({ id }) => {
+    const h = buscar(id), v = h.completions[hoy()];
+    if (v === 'skip') { poner(h, hoy(), null); avisar('Descanso quitado'); } else registrar(h, hoy());
+  },
+  rutina: ({ r }) => {
+    const pend = activos().filter((h) => h.routine === r && toca(h, hoy()) && h.completions[hoy()] !== 'skip' && !hecho(h, h.completions[hoy()]));
+    const antes = pend.map((h) => [h.id, h.completions[hoy()]]);
+    pend.forEach((h) => { h.completions[hoy()] = h.type === 'numeric' ? h.target : 'done'; });
+    guardar(); celebrar();
+    avisar(`${r}: ${plural(pend.length, 'hábito marcado', 'hábitos marcados')}`, { boton: 'Deshacer', hacer: () => { antes.forEach(([id, v]) => { const h = buscar(id); if (!h) return; if (v === undefined) delete h.completions[hoy()]; else h.completions[hoy()] = v; }); guardar(); } });
+  },
+  paso: ({ n }) => { const c = document.getElementById('cantidad'); c.value = Math.max(0, Math.round(((parseFloat(c.value) || 0) + Number(n)) * 100) / 100); },
+  cantidad: () => abrirCantidad(buscar(det.id), det.dia),
+  'cantidad-ok': () => { const n = parseFloat(document.getElementById('cantidad').value), { id, dia: d } = marca; cerrarHoja(); poner(buscar(id), d, n > 0 ? n : null); },
+  'cantidad-toda': () => { const { id, dia: d } = marca, h = buscar(id); cerrarHoja(); poner(h, d, h.target); },
+  tiempo: () => { if (cuenta.enMarcha) { cuenta.pausar(); despierto(false); } else { prepararSonido(); cuenta.empezar(); despierto(true); } },
+  'tiempo-fin': terminarTiempo,
+
+  detalle: ({ id, dia: d = hoy() }) => { det = { id, dia: d, mes: mesDe(d) }; det.hoja = abrirHoja(htmlDetalle(), { alCerrar: () => { det = null; } }); },
+  mes: ({ n }) => { if (det) { det.mes = sumarMes(det.mes, Number(n)); refrescarDetalle(); } else { mes = sumarMes(mes, Number(n)); pintar(); } },
+  'elegir-dia': ({ dia: d }) => { det.dia = d; refrescarDetalle(); },
+  estado: ({ e }) => { const h = buscar(det.id); if (e === 'done' && hecho(h, h.completions[det.dia])) return; poner(h, det.dia, e === 'done' && h.type === 'numeric' ? h.target : e || null); },
+  nota: (_, el) => { const h = buscar(det?.id); if (!h) return; const t = el.value.trim(); if (t) h.notes[det.dia] = t; else delete h.notes[det.dia]; guardar(); avisar('Nota guardada'); },
+  dia: ({ dia: d }) => {
+    const lista = activos().filter((h) => toca(h, d) || h.completions[d] !== undefined || nota(h, d));
+    abrirHoja(`${cabecera(larga(d))}<div class="list">${lista.map((h) => { const v = h.completions[d]; return `<div class="item"><span class="emoji" style="--c:${h.color}">${esc(h.emoji)}</span><span class="grow">${esc(h.name)}${nota(h, d) ? `<small>${esc(nota(h, d))}</small>` : ''}</span><span class="hint" style="margin:0">${hecho(h, v) ? 'Hecho' : v === 'skip' ? 'Descanso' : typeof v === 'number' ? `${v} de ${esc(medida(h))}` : 'Sin hacer'}</span></div>`; }).join('')}</div>`);
+  },
+
+  editar: ({ id }) => {
+    const h = id && buscar(id);
+    ed = h ? structuredClone(h) : { name: '', emoji: '💧', frequency: [...SEMANA], type: 'boolean', routine: activos().at(-1)?.routine ?? 'General', color: COLORES[habitos().length % COLORES.length] };
+    ed.busca = ''; ed.hoja = abrirHoja(htmlEditar());
+  },
+  freq: ({ d }, el) => { const n = Number(d), si = ed.frequency.includes(n); if (si && ed.frequency.length === 1) { avisar('Deja al menos un día'); return; } ed.frequency = si ? ed.frequency.filter((x) => x !== n) : [...ed.frequency, n]; el.setAttribute('aria-pressed', !si); },
+  tipo: ({ t }, el) => { ed.type = t; unoDe(el); document.getElementById('f-num').hidden = t !== 'numeric'; document.getElementById('f-tim').hidden = t !== 'timer'; },
+  color: ({ c }, el) => { ed.color = c; unoDe(el); },
+  emoji: ({ e }, el) => { ed.emoji = e; unoDe(el); },
+  'usar-rutina': ({ r }) => { document.getElementById('f-rut').value = r; },
+  'guardar-habito': () => {
+    const val = (i) => document.getElementById(i).value.trim();
+    const cambios = { name: val('f-nombre'), emoji: ed.emoji, frequency: ed.frequency, type: ed.type, color: ed.color, routine: val('f-rut') || 'General', target: null, unit: null, duration: null };
+    if (!cambios.name) return falta('f-nombre', 'Ponle un nombre al hábito');
+    if (ed.type === 'numeric') { cambios.target = parseFloat(val('f-obj')); cambios.unit = val('f-uni'); if (!(cambios.target > 0)) return falta('f-obj', 'Escribe un objetivo mayor que 0'); }
+    if (ed.type === 'timer') { cambios.duration = parseInt(val('f-min'), 10); if (!(cambios.duration > 0)) return falta('f-min', 'Escribe los minutos'); }
+    const h = ed.id && buscar(ed.id);
+    if (h) Object.assign(h, cambios); else habitos().push({ id: uid(), ...cambios, archived: false, createdAt: hoy(), completions: {}, notes: {} });
+    cerrarHoja(); guardar(); refrescarDetalle();
+  },
+  archivar: () => { const { id } = ed; cerrarHoja(); if (det) cerrarHoja(); archivar(id); },
+  eliminar: async () => {
+    const { id, name } = ed;
+    if (!await preguntar('Eliminar hábito', `Se borrará «${name}» con todo su historial. Si solo quieres dejar de verlo, archívalo.`, { si: 'Eliminar', peligro: true })) return;
+    cerrarHoja(); if (det) cerrarHoja(); eliminar(id);
+  },
+});
+
+activarGestos(raiz, { alArchivar: archivar, alEliminar: eliminar, alMover: (id, r, pos) => { mover(almacen.datos, id, r, pos); vibrar(6); guardar(); } });
+almacen.alCambiar(({ deLaNube }) => { if (deLaNube) { while (document.querySelector('dialog[open]')) cerrarHoja(); pintar(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && diaPintado !== hoy()) pintar(); });
+
+almacen.cargar(); pintar();
+ajustes.nube.sincronizar();
+activarSinConexion();

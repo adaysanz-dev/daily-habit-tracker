@@ -1,38 +1,17 @@
 {
-  "name": "Daily Habit Tracker",
-  "short_name": "Habit Tracker",
-  "description": "Daily Habit Tracker — build streaks, don't break the chain.",
+  "name": "Hábitos",
+  "short_name": "Hábitos",
+  "description": "Hábitos diarios, rachas y notas.",
+  "lang": "es",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#0f1a14",
-  "theme_color": "#0f1a14",
-  "lang": "es",
+  "background_color": "#edf1f4",
+  "theme_color": "#edf1f4",
   "icons": [
-    {
-      "src": "icon-192.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "icon-192.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "maskable"
-    },
-    {
-      "src": "icon-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "icon-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "maskable"
-    }
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }

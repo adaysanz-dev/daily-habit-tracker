@@ -1,57 +1,42 @@
-const CACHE_NAME = 'daily-habit-tracker-cache-v8';
-const ASSETS = [
-  './',
-  './index.html',
-  './manifest.json',
-  './icon-192.png',
-  './icon-512.png'
+// Hace que la app abra sin internet. Al publicar cambios hay que subir VERSION:
+// el móvil descarga entonces todos los archivos nuevos de una vez.
+const VERSION = 'v9';
+const PREFIJO = 'daily-habit-tracker-';
+const CACHE = PREFIJO + VERSION;
+const ARCHIVOS = [
+  './', 'index.html', 'manifest.json',
+  'css/base.css', 'css/app.css', 'fonts/gabarito.woff2',
+  'js/ajustes.js',
+  'js/almacen.js',
+  'js/app.js',
+  'js/config.js',
+  'js/cuenta-atras.js',
+  'js/datos.js',
+  'js/emojis.js',
+  'js/fechas.js',
+  'js/gestos.js',
+  'js/nube.js',
+  'js/sin-conexion.js',
+  'js/tema.js',
+  'js/ui.js',
+  'icons/icon-192.png', 'icons/apple-touch-icon.png',
 ];
 
-self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS))
-  );
-  self.skipWaiting();
+self.addEventListener('install', (e) => {
+  e.waitUntil(caches.open(CACHE)
+    .then((c) => c.addAll(ARCHIVOS.map((a) => new Request(a, { cache: 'reload' }))))
+    .then(() => self.skipWaiting()));
 });
 
-self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key)))
-    )
-  );
-  self.clients.claim();
+// Solo se borran las cachés de esta app: las dos comparten dominio en GitHub Pages.
+self.addEventListener('activate', (e) => {
+  e.waitUntil(caches.keys()
+    .then((ks) => Promise.all(ks.filter((k) => k.startsWith(PREFIJO) && k !== CACHE).map((k) => caches.delete(k))))
+    .then(() => self.clients.claim()));
 });
 
-// Estrategia: network-first para HTML (para recibir actualizaciones),
-// cache-first para el resto (fuentes, iconos, etc.)
-self.addEventListener('fetch', (event) => {
-  const req = event.request;
-  if (req.method !== 'GET') return;
-
-  if (req.mode === 'navigate' || req.destination === 'document') {
-    event.respondWith(
-      fetch(req)
-        .then((res) => {
-          const resClone = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(req, resClone));
-          return res;
-        })
-        .catch(() => caches.match(req).then((res) => res || caches.match('./index.html')))
-    );
-    return;
-  }
-
-  event.respondWith(
-    caches.match(req).then((cached) => {
-      if (cached) return cached;
-      return fetch(req).then((res) => {
-        if (res && res.status === 200 && req.url.startsWith(self.location.origin)) {
-          const resClone = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(req, resClone));
-        }
-        return res;
-      }).catch(() => cached);
-    })
-  );
+self.addEventListener('fetch', (e) => {
+  const url = new URL(e.request.url);
+  if (e.request.method !== 'GET' || url.origin !== location.origin) return;
+  e.respondWith(caches.open(CACHE).then((c) => c.match(e.request, { ignoreSearch: true })).then((r) => r || fetch(e.request)));
 });

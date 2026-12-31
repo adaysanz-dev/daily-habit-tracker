@@ -1,0 +1,67 @@
+/* Estilo propio de Hábitos */
+:root { --accent: #0b8465; }
+.grow { flex: 1; min-width: 0; }
+.panel { background: var(--surface); border-radius: 18px; padding: 10px 12px 14px; }
+.head-actions { display: flex; gap: 8px; }
+
+.bar { display: flex; gap: 4px; }
+.bar i { flex: 1; height: 8px; border-radius: 4px; background: var(--fill); }
+.bar i.on { background: var(--accent); }
+
+.habit { position: relative; margin-bottom: 10px; border-radius: 18px; transition: transform .2s; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+.habit.lifted { z-index: 10; transition: none; }
+.habit.lifted .card { box-shadow: 0 14px 34px rgb(0 0 0 / .28); }
+.habit .under { position: absolute; inset: 0; display: none; align-items: center; gap: 8px; padding: 0 20px; border-radius: 18px; font-weight: 600; color: var(--muted); }
+.habit[data-lado=archivar] .left, .habit[data-lado=eliminar] .right { display: flex; }
+.habit .right { justify-content: flex-end; }
+.habit[data-listo] .left { background: var(--fill); color: var(--text); }
+.habit[data-listo] .right { background: #c4352b; color: #fff; }
+.card { position: relative; background: var(--surface); border-radius: 18px; padding: 12px 12px 14px; touch-action: pan-y; transition: transform .2s; }
+.card-top { display: flex; align-items: center; gap: 10px; }
+.card .chain { margin-top: 12px; }
+.open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; text-align: left; min-height: 48px; }
+.open strong { display: block; font-size: 17px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.open small { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--muted); }
+.open small svg { width: 15px; height: 15px; }
+.emoji { width: 44px; height: 44px; flex: none; border-radius: 13px; display: grid; place-items: center; font-size: 23px; background: color-mix(in srgb, var(--c) 16%, var(--surface)); }
+:root[data-theme='dark'] .emoji { background: color-mix(in srgb, var(--c) 38%, var(--surface)); }
+.tick { width: 48px; height: 48px; flex: none; border-radius: 50%; display: grid; place-items: center; border: 2.5px solid var(--c); color: color-mix(in oklab, var(--c), var(--text) 25%); font: 700 13px var(--display); }
+.tick.free, .tick.rest { border-color: var(--line); color: var(--muted); }
+.tick.done { background: var(--c); border-color: var(--c); color: #fff; }
+.tick.done svg { stroke-width: 3; animation: pop .25s ease-out; }
+@keyframes pop { from { scale: .4; } 60% { scale: 1.2; } }
+
+.meter { display: block; height: 6px; border-radius: 3px; background: var(--fill); margin-top: 7px; overflow: hidden; }
+.meter i { display: block; height: 100%; border-radius: 3px; background: var(--c); }
+.meter.big { height: 10px; border-radius: 5px; background: var(--surface); }
+.num { font: 650 17px var(--display); }
+.chain .day.fill.part i { background: linear-gradient(to top, color-mix(in srgb, var(--c) 32%, transparent) var(--p), transparent var(--p)), var(--fill); box-shadow: none; }
+.chain .day.fill.part.today i { box-shadow: inset 0 0 0 2px var(--text); }
+.cal .day { height: 38px; font-size: 14px; }
+.cal .chain { --h: 36px; }
+.cal .chain .day { --h: 34px; }
+.day.sel i { outline: 3px solid var(--text); outline-offset: 1px; }
+.day.noted::after { content: ''; position: absolute; z-index: 2; bottom: 4px; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+.day.noted.on::after { background: #fff; }
+
+.stats { display: flex; margin: 2px 0 18px; }
+.stats div { flex: 1; }
+.stats dt { font-size: 14px; color: var(--muted); }
+.stats dd { margin: 0; font: 700 28px/1.2 var(--display); }
+
+.stepper { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 26px 0 6px; }
+.stepper .round { width: 56px; height: 56px; }
+.stepper input { width: 150px; border: 0; background: none; outline: none; text-align: center; font: 700 46px/1.1 var(--display); }
+.timer { font: 700 76px/1.1 var(--display); text-align: center; font-variant-numeric: tabular-nums; margin: 18px 0; }
+.with-icon { display: flex; align-items: center; justify-content: center; gap: 8px; }
+
+.days, .colors { display: flex; gap: 7px; justify-content: space-between; }
+.days button { flex: 1; max-width: 48px; aspect-ratio: 1; border-radius: 50%; background: var(--surface); color: var(--muted); font: 600 16px var(--display); }
+.days button[aria-pressed=true] { background: var(--accent); color: var(--on-accent); }
+.colors button { width: 40px; height: 40px; border-radius: 50%; background: var(--c); }
+.colors button[aria-pressed=true] { box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--c); }
+.emojis { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: 10px; max-height: 208px; overflow-y: auto; overscroll-behavior: contain; }
+.emojis button { aspect-ratio: 1; font-size: 25px; border-radius: 12px; }
+.emojis button[aria-pressed=true] { background: var(--surface); box-shadow: inset 0 0 0 2.5px var(--accent-text); }
+.emojis p { grid-column: 1 / -1; }
+.confetti { position: fixed; z-index: 60; left: 50%; top: 55%; width: 9px; height: 13px; border-radius: 3px; pointer-events: none; }
