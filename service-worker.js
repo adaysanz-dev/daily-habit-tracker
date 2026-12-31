@@ -1,6 +1,6 @@
 // Hace que la app abra sin internet. Al publicar cambios hay que subir VERSION:
 // el móvil descarga entonces todos los archivos nuevos de una vez.
-const VERSION = 'v9';
+const VERSION = 'v10';
 const PREFIJO = 'daily-habit-tracker-';
 const CACHE = PREFIJO + VERSION;
 const ARCHIVOS = [
