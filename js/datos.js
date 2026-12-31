@@ -119,4 +119,28 @@ export function mover(d, id, rutina, pos) {
   d.habits = [...[...grupos.values()].flat(), ...d.habits.filter((x) => x.archived && x.id !== id)];
 }
 
+// Resumen de un mes: días completos y porcentaje cumplido. El día de hoy no resta.
+export function resumenMes(habitos, dias) {
+  let completos = 0, total = 0, si = 0;
+  dias.filter((d) => d <= hoy()).forEach((d) => {
+    const b = balance(habitos, d);
+    if (b.total && b.hechos === b.total) completos++;
+    if (d === hoy()) { total += b.hechos; si += b.hechos; } else { total += b.total; si += b.hechos; }
+  });
+  return { completos, pct: total ? Math.round((si / total) * 100) : null };
+}
+// Marca un hábito enlazado con los días entrenados en Gimnasio. Cada día se marca una sola vez,
+// para respetar que luego lo desmarques a mano. Devuelve cuántos días nuevos ha marcado.
+export function marcarEntrenos(d, historial) {
+  let n = 0;
+  d.habits.filter((h) => h.auto === 'gimnasio').forEach((h) => {
+    h.autoVistos ??= [];
+    Object.keys(historial ?? {}).filter((dia) => historial[dia] && dia >= h.autoDesde && !h.autoVistos.includes(dia)).forEach((dia) => {
+      h.autoVistos.push(dia);
+      if (!hecho(h, h.completions[dia])) { h.completions[dia] = 'done'; n++; }
+    });
+  });
+  return n;
+}
+
 export const crear = (alFallar) => crearAlmacen({ clave: 'cadena-data', vacio, normalizar, valido, alFallar });

@@ -40,7 +40,8 @@
 .tick { width: 48px; height: 48px; flex: none; border-radius: 50%; display: grid; place-items: center; border: 2.5px solid var(--c); color: color-mix(in oklab, var(--c), var(--text) 25%); font: 700 13px var(--display); }
 .tick.free, .tick.rest { border-color: var(--line); color: var(--muted); }
 .tick.done { background: var(--c); border-color: var(--c); color: #fff; }
-.tick.done svg { stroke-width: 3; animation: pop .25s ease-out; }
+.tick.done svg { stroke-width: 3; }
+.tick.new svg { animation: pop .25s ease-out; }
 @keyframes pop { from { scale: .4; } 60% { scale: 1.2; } }
 
 .meter { display: block; height: 6px; border-radius: 3px; background: var(--fill); margin-top: 7px; overflow: hidden; }
@@ -56,7 +57,7 @@
 .day.noted::after { content: ''; position: absolute; z-index: 2; bottom: 4px; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
 .day.noted.on::after { background: #fff; }
 
-.stats { display: flex; margin: 2px 0 18px; }
+.stats { display: flex; align-items: flex-end; margin: 2px 0 18px; }
 .stats div { flex: 1; }
 .stats dt { font-size: 14px; color: var(--muted); }
 .stats dd { margin: 0; font: 700 28px/1.2 var(--display); }
@@ -79,3 +80,5 @@
 .confetti { position: fixed; z-index: 60; left: 50%; top: 55%; width: 9px; height: 13px; border-radius: 3px; pointer-events: none; }
 .sheet > .ideas { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -18px 18px; padding: 0 18px; }
 .sheet > .ideas button { flex: none; }
+.rest-all { display: flex; align-items: center; gap: 8px; margin: 18px 4px 0; color: var(--muted); }
+.rest-all svg.i { width: 19px; height: 19px; }

@@ -11,7 +11,7 @@ export function activarGestos(raiz, { alDerecha, alIzquierda, alMover }) {
     if (g || e.touches.length !== 1 || !caja) return;
     const t = e.touches[0];
     g = { caja, tarjeta: caja.querySelector('.card'), x: t.clientX, y: t.clientY, dx: 0, modo: null, id: caja.dataset.id };
-    if (caja.dataset.fijo === undefined) g.reloj = setTimeout(levantar, PULSACION);
+    if (caja.dataset.fijo === undefined && raiz.querySelector('[data-ordenable]')) g.reloj = setTimeout(levantar, PULSACION);
   }, { passive: true });
 
   raiz.addEventListener('touchmove', (e) => {
