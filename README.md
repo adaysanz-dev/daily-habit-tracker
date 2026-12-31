@@ -45,4 +45,4 @@ Al publicar, **sube el número de `VERSION` en `service-worker.js`**. Si no, los
 
 ## Versión anterior
 
-El código original está en la etiqueta `version-1`.
+El código original se puede ver y descargar [aquí](https://github.com/adaysanz-dev/daily-habit-tracker/tree/695be8fceee3e7d2893b2ea0b4b9b7250c024b8e).
