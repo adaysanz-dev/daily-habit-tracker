@@ -119,6 +119,24 @@ export function mover(d, id, rutina, pos) {
   d.habits = [...[...grupos.values()].flat(), ...d.habits.filter((x) => x.archived && x.id !== id)];
 }
 
+// Porcentaje cumplido cada día de la semana (0 = domingo) en los últimos 90 días.
+export function porDiaSemana(h) {
+  const r = Array.from({ length: 7 }, () => ({ si: 0, total: 0 })), desde = sumar(hoy(), -89);
+  for (let d = inicio(h) > desde ? inicio(h) : desde; d <= hoy(); d = sumar(d, 1)) {
+    const v = h.completions[d], ok = hecho(h, v), x = r[diaSemana(d)];
+    if (v === 'skip' || (!ok && (d === hoy() || (!h.weekly && !toca(h, d))))) continue;
+    x.total++; if (ok) x.si++;
+  }
+  return r.map((x) => (x.total ? Math.round((x.si / x.total) * 100) : null));
+}
+// Rachas que se celebran: en días o, si va por semanas, en semanas.
+const HITOS = [7, 21, 30, 50, 100, 150, 200, 365, 500, 1000], HITOS_SEMANA = [4, 12, 26, 52, 104];
+export function hitoNuevo(h) {
+  const n = racha(h);
+  if (!(h.weekly ? HITOS_SEMANA : HITOS).includes(n) || h.hitos?.[n] === hoy()) return null;
+  h.hitos = { ...h.hitos, [n]: hoy() };
+  return n;
+}
 // Resumen de un mes: días completos y porcentaje cumplido. El día de hoy no resta.
 export function resumenMes(habitos, dias) {
   let completos = 0, total = 0, si = 0;

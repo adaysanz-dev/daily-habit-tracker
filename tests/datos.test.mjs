@@ -16,6 +16,7 @@ test('el modo sin conexión guarda todos los archivos', () => {
   const sw = readFileSync('service-worker.js', 'utf8');
   const lista = [...sw.slice(0, sw.indexOf('];')).matchAll(/'([a-z][^' ]*\.[a-z0-9]+)'/g)].map((m) => m[1]);
   lista.forEach((f) => assert.ok(existsSync(f), `falta ${f}`));
+  assert.ok(sw.includes(`VERSION = '${readFileSync('js/version.js', 'utf8').match(/'(.*?)'/)[1]}'`), 'js/version.js y service-worker.js deben tener la misma versión');
   readdirSync('js').forEach((f) => assert.ok(lista.includes(`js/${f}`), `js/${f} no está en service-worker.js`));
 });
 

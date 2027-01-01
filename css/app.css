@@ -1,15 +1,15 @@
+@property --a { syntax: '<angle>'; inherits: true; initial-value: 0deg; }
 /* Estilo propio de Hábitos */
 :root { --accent: #0b8465; }
-.grow { flex: 1; min-width: 0; }
 .panel { background: var(--surface); border-radius: 18px; padding: 10px 12px 14px; }
 .head-actions { display: flex; gap: 8px; }
 
 .week { display: flex; justify-content: space-between; margin: 0 -2px; }
-.week button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 6px 0 8px; border-radius: 14px; font-size: 13px; color: var(--muted); }
+.week button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 6px 0 8px; border-radius: 14px; font-size: calc(13 * var(--u)); color: var(--muted); }
 .week button[aria-pressed=true] { background: var(--surface); color: var(--text); font-weight: 700; }
-.week i { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-style: normal; background: conic-gradient(var(--accent) var(--p), var(--fill) 0); }
-:root[data-theme='dark'] .week i { background: conic-gradient(#1fae88 var(--p), var(--fill) 0); }
-.week b { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--bg); font: 650 14px var(--display); color: var(--text); }
+.week i { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-style: normal; background: conic-gradient(var(--accent) var(--a), var(--fill) 0); transition: --a .5s ease-out; }
+:root[data-theme='dark'] .week i { background: conic-gradient(#1fae88 var(--a), var(--fill) 0); }
+.week b { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--bg); font: 650 calc(14 * var(--u)) var(--display); color: var(--text); }
 .week button[aria-pressed=true] b { background: var(--surface); }
 .week i.full b, .week button[aria-pressed=true] i.full b { background: none; color: #fff; }
 .week svg.i { width: 18px; height: 18px; stroke-width: 3; }
@@ -17,7 +17,7 @@
 .under-week button:first-child:not(:last-child) { margin-right: auto; }
 .ideas { margin-bottom: 4px; }
 .empty .ideas { justify-content: center; margin-bottom: 22px; }
-.stats small { font: 500 15px var(--body); color: var(--muted); }
+.stats small { font: 500 calc(15 * var(--u)) var(--body); color: var(--muted); }
 
 .habit { position: relative; margin-bottom: 10px; border-radius: 18px; transition: transform .2s; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
 .habit.lifted { z-index: 10; transition: none; }
@@ -32,25 +32,27 @@
 .card-top { display: flex; align-items: center; gap: 10px; }
 .card .chain { margin-top: 12px; }
 .open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; text-align: left; min-height: 48px; }
-.open strong { display: block; font-size: 17px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
-.open small { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--muted); }
+.open strong { display: block; font-size: calc(17 * var(--u)); font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.open small { display: flex; align-items: center; gap: 6px; font-size: calc(14 * var(--u)); color: var(--muted); }
 .open small svg { width: 15px; height: 15px; }
-.emoji { width: 44px; height: 44px; flex: none; border-radius: 13px; display: grid; place-items: center; font-size: 23px; background: color-mix(in srgb, var(--c) 16%, var(--surface)); }
+.emoji { width: 44px; height: 44px; flex: none; border-radius: 13px; display: grid; place-items: center; font-size: calc(23 * var(--u)); background: color-mix(in srgb, var(--c) 16%, var(--surface)); }
 :root[data-theme='dark'] .emoji { background: color-mix(in srgb, var(--c) 38%, var(--surface)); }
-.tick { width: 48px; height: 48px; flex: none; border-radius: 50%; display: grid; place-items: center; border: 2.5px solid var(--c); color: color-mix(in oklab, var(--c), var(--text) 25%); font: 700 13px var(--display); }
+.tick { width: 48px; height: 48px; flex: none; border-radius: 50%; display: grid; place-items: center; border: 2.5px solid var(--c); color: color-mix(in oklab, var(--c), var(--text) 25%); font: 700 calc(13 * var(--u)) var(--display); }
 .tick.free, .tick.rest { border-color: var(--line); color: var(--muted); }
 .tick.done { background: var(--c); border-color: var(--c); color: #fff; }
 .tick.done svg { stroke-width: 3; }
-.tick.new svg { animation: pop .25s ease-out; }
-@keyframes pop { from { scale: .4; } 60% { scale: 1.2; } }
+.tick.new svg { animation: pop .4s var(--spring); }
+@keyframes pop { from { scale: .3; rotate: -25deg; } }
+.tick { transition: background-color .22s, border-color .22s, transform .3s var(--spring); }
+.tick:active { transform: scale(.88); opacity: 1; }
 
 .meter { display: block; height: 6px; border-radius: 3px; background: var(--fill); margin-top: 7px; overflow: hidden; }
 .meter i { display: block; height: 100%; border-radius: 3px; background: var(--c); }
 .meter.big { height: 10px; border-radius: 5px; background: var(--surface); }
-.num { font: 650 17px var(--display); }
+.num { font: 650 calc(17 * var(--u)) var(--display); }
 .chain .day.fill.part i { background: linear-gradient(to top, color-mix(in srgb, var(--c) 32%, transparent) var(--p), transparent var(--p)), var(--fill); box-shadow: none; }
 .chain .day.fill.part.today i { box-shadow: inset 0 0 0 2px var(--text); }
-.cal .day { height: 38px; font-size: 14px; }
+.cal .day { height: 38px; font-size: calc(14 * var(--u)); }
 .cal .chain { --h: 36px; }
 .cal .chain .day { --h: 34px; }
 .day.sel i { outline: 3px solid var(--text); outline-offset: 1px; }
@@ -59,22 +61,22 @@
 
 .stats { display: flex; align-items: flex-end; margin: 2px 0 18px; }
 .stats div { flex: 1; }
-.stats dt { font-size: 14px; color: var(--muted); }
-.stats dd { margin: 0; font: 700 28px/1.2 var(--display); }
+.stats dt { font-size: calc(14 * var(--u)); color: var(--muted); }
+.stats dd { margin: 0; font: 700 calc(28 * var(--u))/1.2 var(--display); }
 
 .stepper { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 26px 0 6px; }
 .stepper .round { width: 56px; height: 56px; }
-.stepper input { width: 150px; border: 0; background: none; outline: none; text-align: center; font: 700 46px/1.1 var(--display); }
-.timer { font: 700 76px/1.1 var(--display); text-align: center; font-variant-numeric: tabular-nums; margin: 18px 0; }
+.stepper input { width: 150px; border: 0; background: none; outline: none; text-align: center; font: 700 calc(46 * var(--u))/1.1 var(--display); }
+.timer { font: 700 calc(76 * var(--u))/1.1 var(--display); text-align: center; font-variant-numeric: tabular-nums; margin: 18px 0; }
 .with-icon { display: flex; align-items: center; justify-content: center; gap: 8px; }
 
 .days, .colors { display: flex; gap: 7px; justify-content: space-between; }
-.days button { flex: 1; max-width: 48px; aspect-ratio: 1; border-radius: 50%; background: var(--surface); color: var(--muted); font: 600 16px var(--display); }
+.days button { flex: 1; max-width: 48px; aspect-ratio: 1; border-radius: 50%; background: var(--surface); color: var(--muted); font: 600 calc(16 * var(--u)) var(--display); }
 .days button[aria-pressed=true] { background: var(--accent); color: var(--on-accent); }
 .colors button { width: 40px; height: 40px; border-radius: 50%; background: var(--c); }
 .colors button[aria-pressed=true] { box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--c); }
 .emojis { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: 10px; max-height: 208px; overflow-y: auto; overscroll-behavior: contain; }
-.emojis button { aspect-ratio: 1; font-size: 25px; border-radius: 12px; }
+.emojis button { aspect-ratio: 1; font-size: calc(25 * var(--u)); border-radius: 12px; }
 .emojis button[aria-pressed=true] { background: var(--surface); box-shadow: inset 0 0 0 2.5px var(--accent-text); }
 .emojis p { grid-column: 1 / -1; }
 .confetti { position: fixed; z-index: 60; left: 50%; top: 55%; width: 9px; height: 13px; border-radius: 3px; pointer-events: none; }
@@ -82,3 +84,24 @@
 .sheet > .ideas button { flex: none; }
 .rest-all { display: flex; align-items: center; gap: 8px; margin: 18px 4px 0; color: var(--muted); }
 .rest-all svg.i { width: 19px; height: 19px; }
+
+.picks { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.picks button { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; min-height: 118px; padding: 14px; border-radius: 18px; background: var(--surface); text-align: left; box-shadow: inset 0 0 0 2.5px transparent; transition: box-shadow .2s, transform .15s; }
+.picks strong { font: 600 calc(17 * var(--u))/1.2 var(--display); }
+.picks button[aria-pressed=true] { box-shadow: inset 0 0 0 2.5px var(--c); }
+.picks .mark { position: absolute; top: 14px; right: 14px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--c); color: #fff; scale: 0; transition: scale .3s var(--spring); }
+.picks .mark svg { width: 16px; height: 16px; stroke-width: 3.5; } .picks button[aria-pressed=true] .mark { scale: 1; }
+.btn:disabled { background: var(--fill); color: var(--muted); }
+.btn.plain { background: none; color: var(--accent-text); margin-top: 6px; }
+.milestone { text-align: center; padding: 0 0 6px; }
+.milestone .emoji { margin: 0 auto; width: 76px; height: 76px; border-radius: 24px; font-size: 40px; }
+.milestone b { display: block; font: 800 104px/1 var(--display); letter-spacing: -.03em; color: var(--c); margin-top: 12px; animation: pop .6s var(--spring); }
+:root[data-theme='dark'] .milestone b { color: color-mix(in oklab, var(--c) 60%, white); }
+.milestone h2 { font: 700 calc(26 * var(--u))/1.1 var(--display); } .milestone p { color: var(--muted); margin-top: 8px; }
+.year { overflow-x: auto; scrollbar-width: none; margin: 0 -4px; }
+.months, .cells { display: grid; grid-auto-columns: 13px; column-gap: 3px; width: max-content; padding: 0 4px; }
+.months { height: 20px; font-size: 12px; color: var(--muted); } .months span { white-space: nowrap; width: 0; }
+.cells { grid-template-rows: repeat(7, 13px); grid-auto-flow: column; row-gap: 3px; }
+.cells i { border-radius: 4px; background: color-mix(in srgb, var(--accent) var(--v), var(--fill)); }
+.cells i.now { outline: 2px solid var(--text); outline-offset: -1px; }
+@media (max-width: 350px) { .week b { width: 25px; height: 25px; } .week i { width: 33px; height: 33px; } .stats dd { font-size: 23px !important; } }
