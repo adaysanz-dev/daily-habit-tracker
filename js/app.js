@@ -1,7 +1,7 @@
 // Pantallas de la app de hábitos.
 import { abrirHoja, avisar, avisoInstalar, cabecera, cadena, calendario, cerrarHoja, esc, hayHoja, icon, on, pantallaDeError, pestanas, pintarEn, plural, preguntar, sumarMes, uid, vibrar } from './ui.js';
 import { aFecha, corta, corte, DIAS, diasDelMes, hoy, larga, LETRAS, lunesDe, mesDe, SEMANA, diaSemana, sumar } from './fechas.js';
-import { balance, COLORES, crear, enSemana, exito, hecho, hitoNuevo, marcarEntrenos, mejorRacha, mover, paso, porDiaSemana, porRutina, racha, resumenMes, toca, vacio, valido } from './datos.js';
+import { balance, COLORES, crear, enSemana, exito, hecho, hitoNuevo, marcarEntrenos, mejorRacha, MOMENTOS, mover, paso, porDiaSemana, porRutina, racha, resumenMes, toca, TODO_EL_DIA, vacio, valido } from './datos.js';
 import { EMOJIS } from './emojis.js';
 import { activarGestos } from './gestos.js';
 import { escribir, leer } from './almacen.js';
@@ -68,10 +68,10 @@ function tira(lista) {
   }).join('')}</div>`;
 }
 const IDEAS = [
-  ['💧', 'Beber agua', { type: 'numeric', target: 2000, unit: 'ml', routine: 'Mañana' }], ['🧘', 'Meditar', { type: 'timer', duration: 10, routine: 'Mañana' }],
+  ['💧', 'Beber agua', { type: 'numeric', target: 2000, unit: 'ml', routine: TODO_EL_DIA }], ['🧘', 'Meditar', { type: 'timer', duration: 10, routine: 'Mañana' }],
   ['🏋️', 'Ir al gimnasio', { weekly: 3, routine: 'Tarde' }], ['🚶', 'Salir a caminar', { type: 'timer', duration: 30, routine: 'Tarde' }],
   ['📖', 'Leer', { type: 'numeric', target: 10, unit: 'páginas', routine: 'Noche' }], ['🧴', 'Skincare', { routine: 'Noche' }],
-  ['📵', 'Un rato sin móvil', { routine: 'Noche' }], ['🛌', 'Acostarme pronto', { routine: 'Noche' }],
+  ['📵', 'Un rato sin móvil', { routine: TODO_EL_DIA }], ['🛌', 'Acostarme pronto', { routine: 'Noche' }],
 ];
 const ideas = () => `<div class="chips ideas">${IDEAS.map(([e, n], i) => `<button data-do="idea" data-i="${i}">${e} ${n}</button>`).join('')}</div>`;
 const elegidas = new Set();
@@ -98,11 +98,13 @@ function vistaHoy() {
   const esHoy = dsel === hoy();
   const titulo = !esHoy ? diaCorto(dsel) : !b.total ? 'Hoy no toca nada' : !faltan ? 'Todo hecho por hoy' : faltan === 1 ? 'Te queda 1 hábito' : `Te quedan ${faltan} hábitos`;
   const ver = soloPendientes ? lista.filter((h) => pendiente(h, dsel) || (h.weekly && enSemana(h, dsel) < h.weekly && !hecho(h, h.completions[dsel]) && h.completions[dsel] !== 'skip')) : lista;
+  const parados = lista.filter((h) => h.completions[dsel] === 'skip').length;
+  const quitar = parados > 1 ? `<button class="link rest-all" data-do="quitar-descanso">${icon('restart')}Quitar el descanso de ${parados} hábitos</button>` : '';
   const descanso = lista.filter((h) => pendiente(h, dsel)).length > 1 ? `<button class="link rest-all" data-do="descansar-todo">${icon('moon')}Descansar de todo ${esHoy ? 'hoy' : 'este día'}</button>` : '';
   const grupos = [...porRutina(ver)].map(([r, hs]) => `<section class="section" data-k="r-${esc(r)}" data-rutina="${esc(r)}" ${soloPendientes ? '' : 'data-ordenable'}><div class="section-head"><h2>${esc(r)}</h2>${hs.filter((h) => pendiente(h, dsel)).length > 1 ? `<button class="link" data-do="rutina" data-r="${esc(r)}">Marcar todo</button>` : ''}</div>${hs.map(tarjeta).join('')}</section>`);
   return `${avisoInstalar()}<header class="top"><div><h1>${titulo}</h1><p>${larga(dsel)}</p></div>${mas}</header>${tira(lista)}
     <div class="under-week">${esHoy ? '' : '<button class="link" data-do="ver-dia">Volver a hoy</button>'}<button class="link" data-do="pendientes" aria-pressed="${soloPendientes}">${soloPendientes ? 'Ver todos' : 'Ver solo lo pendiente'}</button></div>
-    ${grupos.join('') || '<div class="empty"><h2>Nada pendiente</h2><p>Ya está todo. Puedes cerrar la app tranquilo.</p></div>'}${descanso}${pie}`;
+    ${grupos.join('') || '<div class="empty"><h2>Nada pendiente</h2><p>Ya está todo. Puedes cerrar la app tranquilo.</p></div>'}${descanso}${quitar}${pie}`;
 }
 
 // ---------- Progreso ----------
@@ -253,7 +255,7 @@ function refrescarDetalle() { if (det && buscar(det.id)) det.hoja.pintar(htmlDet
 
 // ---------- Crear y editar ----------
 let ed = null; // borrador del hábito que se edita
-const nuevo = () => ({ busca: '', name: '', emoji: '💧', frequency: [...SEMANA], weekly: null, type: 'boolean', routine: activos().at(-1)?.routine ?? 'General', color: COLORES[habitos().length % COLORES.length] });
+const nuevo = () => ({ busca: '', name: '', emoji: '💧', frequency: [...SEMANA], weekly: null, type: 'boolean', routine: TODO_EL_DIA, color: COLORES[habitos().length % COLORES.length] });
 const sinTildes = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 function rejilla() {
   const q = sinTildes(ed.busca);
@@ -266,7 +268,7 @@ function rejilla() {
   return lista.map(([e]) => `<button data-do="emoji" data-e="${esc(e)}" aria-pressed="${e === ed.emoji}">${e}</button>`).join('') || '<p class="hint">Nada con ese nombre. Puedes escribir un emoji con el teclado.</p>';
 }
 function htmlEditar() {
-  const rutinas = [...new Set(habitos().map((h) => h.routine))];
+  const momentos = [...new Set([...MOMENTOS, ...habitos().map((h) => h.routine)])], propio = !momentos.includes(ed.routine);
   return `${cabecera(ed.id ? 'Editar hábito' : 'Nuevo hábito')}
     ${ed.id || ed.name ? '' : ideas()}
     <label class="field" style="margin-top:4px"><span>Nombre</span><input class="input" id="f-nombre" maxlength="40" placeholder="Leer 10 páginas" value="${esc(ed.name)}"></label>
@@ -277,10 +279,10 @@ function htmlEditar() {
     <div class="row" id="f-num" ${ed.type === 'numeric' ? '' : 'hidden'}><label class="field"><span>Objetivo</span><input class="input" id="f-obj" type="number" inputmode="decimal" min="0" step="any" placeholder="2000" value="${ed.target ?? ''}"></label><label class="field"><span>Unidad</span><input class="input" id="f-uni" maxlength="10" placeholder="ml" value="${esc(ed.unit ?? '')}"></label><label class="field"><span>Cada toque</span><input class="input" id="f-paso" type="number" inputmode="decimal" min="0" step="any" placeholder="Auto" value="${ed.step ?? ''}"></label></div>
     <label class="field" id="f-tim" ${ed.type === 'timer' ? '' : 'hidden'}><span>Minutos</span><input class="input" id="f-min" type="number" inputmode="numeric" min="1" max="1440" placeholder="15" value="${ed.duration ?? ''}"></label>
     ${ajustes.nube.correo ? `<label class="switch" id="f-auto-caja" ${ed.type === 'boolean' ? '' : 'hidden'}><span>Marcarlo al entrenar<small>Se marca solo cuando guardas una sesión en Gimnasio</small></span><input type="checkbox" id="f-auto" ${ed.auto === 'gimnasio' ? 'checked' : ''}></label>` : ''}
-    <label class="field"><span>Rutina</span><input class="input" id="f-rut" maxlength="30" placeholder="Mañana" value="${esc(ed.routine)}"></label>
-    ${rutinas.length > 1 ? `<div class="chips" style="margin-top:8px">${rutinas.map((r) => `<button data-do="usar-rutina" data-r="${esc(r)}">${esc(r)}</button>`).join('')}</div>` : ''}
+    <div class="field"><span>Momento del día</span><div class="chips">${momentos.map((r) => `<button data-do="usar-rutina" data-r="${esc(r)}" aria-pressed="${ed.routine === r}">${esc(r)}</button>`).join('')}<button data-do="usar-rutina" aria-pressed="${propio}">Otro</button></div></div>
+    <label class="field" id="f-otro" ${propio ? '' : 'hidden'}><span>Nombre del momento</span><input class="input" id="f-rut" maxlength="30" placeholder="Después de comer" value="${esc(ed.routine)}"></label>
     <div class="field"><span>Color</span><div class="colors">${COLORES.map((c, i) => `<button data-do="color" data-c="${c}" style="--c:${c}" aria-pressed="${ed.color === c}" aria-label="Color ${i + 1}"></button>`).join('')}</div></div>
-    <label class="field"><span>Icono</span><input class="input" id="f-busca" type="search" placeholder="Buscar: agua, correr, leer" autocomplete="off"></label><div class="emojis" id="emojis">${rejilla()}</div>
+    <label class="field"><span>Icono</span><input class="input" id="f-busca" type="search" placeholder="Buscar: agua, correr, leer" autocomplete="off"></label><div class="emojis" id="emojis">${ed.rejillaLista ? rejilla() : ''}</div>
     <div class="btns"><button class="btn main" data-do="guardar-habito">${ed.id ? 'Guardar cambios' : 'Crear hábito'}</button></div>
     ${ed.id ? `<div class="btns" style="margin-top:10px"><button class="btn" data-do="archivar">${ed.archived ? 'Recuperar' : 'Archivar'}</button><button class="btn danger" data-do="eliminar">Eliminar</button></div>` : ''}`;
 }
@@ -292,6 +294,7 @@ function campos(el) {
 }
 function abrirEditor() {
   const mio = ed;
+  mio.rejillaLista = false;
   const foto = () => JSON.stringify([campos(mio.hoja.el), mio.emoji, mio.frequency, mio.weekly, mio.type, mio.color]);
   mio.listo = false;
   mio.hoja = abrirHoja(htmlEditar(), { alCerrar: () => {
@@ -299,6 +302,7 @@ function abrirEditor() {
     avisar('Cambios sin guardar', { boton: 'Recuperar', hacer: () => { ed = { ...mio, ...campos(mio.hoja.el) }; abrirEditor(); } });
   } });
   const inicial = foto();
+  setTimeout(() => { mio.rejillaLista = true; const c = mio.hoja.el.querySelector('#emojis'); if (c && !c.childElementCount) c.innerHTML = rejilla(); }, 360);
 }
 const unoDe = (el) => el.parentElement.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b === el));
 function falta(id, texto) { const c = document.getElementById(id); c.classList.add('bad'); c.focus(); c.addEventListener('input', () => c.classList.remove('bad'), { once: true }); avisar(texto); }
@@ -337,6 +341,11 @@ on({
     if (h.completions[dsel] === 'skip') { poner(h, dsel, null); avisar('Descanso quitado'); } else registrar(h, dsel);
   },
   corte: ({ h }) => { escribir('dia-corte', h); dsel = hoy(); pintar(); },
+  'quitar-descanso': () => {
+    const d = dsel, l = activos().filter((h) => h.completions[d] === 'skip').map((h) => h.id);
+    l.forEach((id) => { delete buscar(id).completions[d]; }); guardar();
+    avisar('Descanso quitado', { boton: 'Deshacer', hacer: () => { l.forEach((id) => { const h = buscar(id); if (h) h.completions[d] = 'skip'; }); guardar(); } });
+  },
   'descansar-todo': () => {
     const d = dsel, pend = activos().filter((h) => pendiente(h, d)), antes = pend.map((h) => [h.id, h.completions[d]]);
     pend.forEach((h) => { h.completions[d] = 'skip'; }); guardar();
@@ -374,10 +383,14 @@ on({
   tipo: ({ t }, el) => { ed.type = t; unoDe(el); document.getElementById('f-num').hidden = t !== 'numeric'; document.getElementById('f-tim').hidden = t !== 'timer'; const a = document.getElementById('f-auto-caja'); if (a) a.hidden = t !== 'boolean'; },
   color: ({ c }, el) => { ed.color = c; unoDe(el); },
   emoji: ({ e }, el) => { ed.emoji = e; unoDe(el); },
-  'usar-rutina': ({ r }) => { document.getElementById('f-rut').value = r; },
+  'usar-rutina': ({ r }, el) => {
+    const c = document.getElementById('f-rut'), otro = r === undefined;
+    unoDe(el); document.getElementById('f-otro').hidden = !otro;
+    c.value = otro ? '' : r; if (otro) c.focus();
+  },
   'guardar-habito': () => {
     const val = (i) => document.getElementById(i).value.trim();
-    const cambios = { name: val('f-nombre'), emoji: ed.emoji, frequency: ed.frequency, type: ed.type, color: ed.color, routine: val('f-rut') || 'General', weekly: ed.weekly || null, target: null, unit: null, step: null, duration: null };
+    const cambios = { name: val('f-nombre'), emoji: ed.emoji, frequency: ed.frequency, type: ed.type, color: ed.color, routine: val('f-rut') || TODO_EL_DIA, weekly: ed.weekly || null, target: null, unit: null, step: null, duration: null };
     if (!cambios.name) return falta('f-nombre', 'Ponle un nombre al hábito');
     if (ed.type === 'numeric') { cambios.target = parseFloat(val('f-obj')); cambios.unit = val('f-uni'); cambios.step = parseFloat(val('f-paso')) || null; if (!(cambios.target > 0)) return falta('f-obj', 'Escribe un objetivo mayor que 0'); }
     if (ed.type === 'timer') { cambios.duration = parseInt(val('f-min'), 10); if (!(cambios.duration > 0)) return falta('f-min', 'Escribe los minutos'); }

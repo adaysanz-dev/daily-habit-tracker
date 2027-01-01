@@ -4,7 +4,10 @@ import { diaSemana, hoy, lunesDe, sumar } from './fechas.js';
 
 export const COLORES = ['#0b8465', '#2a68cf', '#7950cf', '#b93a7e', '#c4452c', '#96610a', '#0b7690'];
 const TODOS = [0, 1, 2, 3, 4, 5, 6];
-const RUTINAS_ANTIGUAS = { morning: 'Mañana', afternoon: 'Tarde', evening: 'Noche' };
+// Momentos del día en el orden en que se muestran. Después van los que escriba el usuario.
+export const TODO_EL_DIA = 'Todo el día';
+export const MOMENTOS = [TODO_EL_DIA, 'Mañana', 'Tarde', 'Noche'];
+const RUTINAS_ANTIGUAS = { anytime: TODO_EL_DIA, morning: 'Mañana', afternoon: 'Tarde', evening: 'Noche' };
 
 export const valido = (d) => Boolean(d) && Array.isArray(d.habits) && d.habits.every((h) => h && typeof h.name === 'string' && h.id);
 export const vacio = () => ({ habits: [] });
@@ -17,7 +20,8 @@ export function normalizar(d) {
     h.weekly = Number(h.weekly) > 0 ? Math.min(7, Number(h.weekly)) : null; // veces por semana, o null si va por días
     h.type ??= 'boolean'; h.archived ??= false; h.emoji ??= '✅';
     h.createdAt ??= Object.keys(h.completions).sort()[0] ?? hoy();
-    h.routine = (h.routine || RUTINAS_ANTIGUAS[h.timeOfDay] || 'General').trim();
+    h.routine = (h.routine || RUTINAS_ANTIGUAS[h.timeOfDay] || TODO_EL_DIA).trim();
+    if (h.routine === 'General') h.routine = TODO_EL_DIA;
     if (!COLORES.includes(h.color)) h.color = COLORES[[...String(h.id)].reduce((n, c) => n + c.charCodeAt(0), 0) % COLORES.length];
     for (const f in h.completions) if (h.completions[f] === true) h.completions[f] = 'done';
   });
@@ -106,7 +110,8 @@ export function balance(habitos, dia) {
 export function porRutina(habitos) {
   const m = new Map();
   habitos.forEach((h) => m.set(h.routine, [...(m.get(h.routine) ?? []), h]));
-  return m;
+  const puesto = (r) => { const i = MOMENTOS.indexOf(r); return i < 0 ? MOMENTOS.length : i; };
+  return new Map([...m].sort(([a], [b]) => puesto(a) - puesto(b)));
 }
 // Coloca un hábito en una rutina y posición. Los demás, archivados incluidos, no se tocan.
 export function mover(d, id, rutina, pos) {
