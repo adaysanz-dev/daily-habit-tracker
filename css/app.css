@@ -9,7 +9,7 @@
 .week button[aria-pressed=true] { background: var(--surface); color: var(--text); font-weight: 700; }
 .week i { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-style: normal; background: conic-gradient(var(--accent) var(--a), var(--fill) 0); transition: --a .5s ease-out; }
 :root[data-theme='dark'] .week i { background: conic-gradient(#1fae88 var(--a), var(--fill) 0); }
-.week b { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--bg); font: 650 calc(14 * var(--u)) var(--display); color: var(--text); }
+.week b { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--bg); font: 650 min(14 * var(--u), 16px) var(--display); color: var(--text); }
 .week button[aria-pressed=true] b { background: var(--surface); }
 .week i.full b, .week button[aria-pressed=true] i.full b { background: none; color: #fff; }
 .week svg.i { width: 18px; height: 18px; stroke-width: 3; }
@@ -30,14 +30,15 @@
 .habit[data-listo] .right.bad { background: #c4352b; color: #fff; }
 .card { position: relative; background: var(--surface); border-radius: 18px; padding: 12px 12px 14px; touch-action: pan-y; transition: transform .2s; }
 .card-top { display: flex; align-items: center; gap: 10px; }
-.card .chain { margin-top: 12px; }
+.card .chain { margin: 5px 0 -7px; }
+.card .chain .day { height: 44px; }
 .open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; text-align: left; min-height: 48px; }
 .open strong { display: block; font-size: calc(17 * var(--u)); font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
 .open small { display: flex; align-items: center; gap: 6px; font-size: calc(14 * var(--u)); color: var(--muted); }
 .open small svg { width: 15px; height: 15px; }
 .emoji { width: 44px; height: 44px; flex: none; border-radius: 13px; display: grid; place-items: center; font-size: calc(23 * var(--u)); background: color-mix(in srgb, var(--c) 16%, var(--surface)); }
 :root[data-theme='dark'] .emoji { background: color-mix(in srgb, var(--c) 38%, var(--surface)); }
-.tick { width: 48px; height: 48px; flex: none; border-radius: 50%; display: grid; place-items: center; border: 2.5px solid var(--c); color: color-mix(in oklab, var(--c), var(--text) 25%); font: 700 calc(13 * var(--u)) var(--display); }
+.tick { width: 48px; height: 48px; flex: none; border-radius: 50%; display: grid; place-items: center; border: 2.5px solid var(--c); color: color-mix(in oklab, var(--c), var(--text) 25%); font: 700 min(13 * var(--u), 15px) var(--display); }
 .tick.free, .tick.rest { border-color: var(--line); color: var(--muted); }
 .tick.done { background: var(--c); border-color: var(--c); color: #fff; }
 .tick.done svg { stroke-width: 3; }
@@ -52,11 +53,11 @@
 .num { font: 650 calc(17 * var(--u)) var(--display); }
 .chain .day.fill.part i { background: linear-gradient(to top, color-mix(in srgb, var(--c) 32%, transparent) var(--p), transparent var(--p)), var(--fill); box-shadow: none; }
 .chain .day.fill.part.today i { box-shadow: inset 0 0 0 2px var(--text); }
-.cal .day { height: 38px; font-size: calc(14 * var(--u)); }
+.cal .day { height: 44px; font-size: min(14 * var(--u), 17px); }
 .cal .chain { --h: 36px; }
 .cal .chain .day { --h: 34px; }
 .day.sel i { outline: 3px solid var(--text); outline-offset: 1px; }
-.day.noted::after { content: ''; position: absolute; z-index: 2; bottom: 4px; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+.day.noted::after { content: ''; position: absolute; z-index: 2; bottom: 7px; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
 .day.noted.on::after { background: #fff; }
 
 .stats { display: flex; align-items: flex-end; margin: 2px 0 18px; }
@@ -70,10 +71,10 @@
 .timer { font: 700 calc(76 * var(--u))/1.1 var(--display); text-align: center; font-variant-numeric: tabular-nums; margin: 18px 0; }
 .with-icon { display: flex; align-items: center; justify-content: center; gap: 8px; }
 
-.days, .colors { display: flex; gap: 7px; justify-content: space-between; }
-.days button { flex: 1; max-width: 48px; aspect-ratio: 1; border-radius: 50%; background: var(--surface); color: var(--muted); font: 600 calc(16 * var(--u)) var(--display); }
+.days, .colors { display: flex; gap: 5px; justify-content: space-between; }
+.days button { flex: 1; min-height: 44px; max-width: 48px; aspect-ratio: 1; border-radius: 50%; background: var(--surface); color: var(--muted); font: 600 calc(16 * var(--u)) var(--display); }
 .days button[aria-pressed=true] { background: var(--accent); color: var(--on-accent); }
-.colors button { width: 40px; height: 40px; border-radius: 50%; background: var(--c); }
+.colors button { flex: 1; max-width: 44px; height: 44px; border-radius: 50%; background: var(--c); }
 .colors button[aria-pressed=true] { box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--c); }
 .emojis { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: 10px; max-height: 208px; overflow-y: auto; overscroll-behavior: contain; }
 .emojis button { aspect-ratio: 1; font-size: calc(25 * var(--u)); border-radius: 12px; }
@@ -105,3 +106,5 @@
 .cells i { border-radius: 4px; background: color-mix(in srgb, var(--accent) var(--v), var(--fill)); }
 .cells i.now { outline: 2px solid var(--text); outline-offset: -1px; }
 @media (max-width: 350px) { .week b { width: 25px; height: 25px; } .week i { width: 33px; height: 33px; } .stats dd { font-size: 23px !important; } }
+.big-text .picks { grid-template-columns: 1fr; } .big-text .emojis { grid-template-columns: repeat(6, 1fr); }
+.big-text .under-week { margin-bottom: 0; }
